@@ -14,7 +14,9 @@ dist/
 *.log
 
 # 运行时自建的库（首启动时自动创建，出厂应为空目录）
-data/
+# 加前导斜杠只匹配仓库根目录：否则这条规则会连 platform/labassets/data/
+# 一起吞掉，而那 7.7MB 是随包发布的实验资产，README 里承诺了「小规模数据」
+/data/
 .bootstrap_marker
 
 # 本地实验数据（体积大，跑的时候现生成）
