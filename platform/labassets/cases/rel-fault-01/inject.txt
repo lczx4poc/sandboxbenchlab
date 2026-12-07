@@ -1,0 +1,8 @@
+kill9:at=2s
+stopcont:stop=3s
+netdown:dur=6s
+netloss:pct=20%,dur=6s
+netdelay:delay=200ms,dur=6s
+serverstall:sleep=3
+oom:mb=2,dur=4s
+clientpause:pause=3s

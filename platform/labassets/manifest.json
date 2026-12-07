@@ -1,0 +1,425 @@
+{
+ "version": 2,
+ "note": "验证档实验资产：辅助脚本、基准工具、配置矩阵、小规模数据。只装到 /opt/sandboxbenchlab，已存在则不覆盖——真机现场自备的版本优先。完整档不安装，用例按全量口径在现场资产上跑。",
+ "dirs": [
+  "/opt/sandboxbenchlab",
+  "/opt/sandboxbenchlab/bin",
+  "/opt/sandboxbenchlab/cases",
+  "/opt/sandboxbenchlab/cases/stor-block-01",
+  "/opt/sandboxbenchlab/cases/app-graph-01",
+  "/opt/sandboxbenchlab/cases/db-oltp-01",
+  "/opt/sandboxbenchlab/cases/db-oltp-01/samples",
+  "/opt/sandboxbenchlab/cases/db-oltp-01/expected",
+  "/opt/sandboxbenchlab/logs",
+  "/opt/sandboxbenchlab/fio",
+  "/opt/sandboxbenchlab/data",
+  "/opt/sandboxbenchlab/data/graph",
+  "/opt/sandboxbenchlab/data/stor-algo-01",
+  "/opt/sandboxbenchlab/data/pg",
+  "/opt/sandboxbenchlab/data/pg/sf100",
+  "/opt/sandboxbenchlab/data/pg/sf1000",
+  "/opt/sandboxbenchlab/bench",
+  "/opt/sandboxbenchlab/bench/gapbs",
+  "/opt/sandboxbenchlab/bench/stream",
+  "/opt/sandboxbenchlab/pg",
+  "/opt/sandboxbenchlab/cases/app-media-01",
+  "/opt/sandboxbenchlab/data/media",
+  "/opt/sandboxbenchlab/cases/app-orch-01",
+  "/opt/sandboxbenchlab/cases/app-fin-01",
+  "/opt/sandboxbenchlab/data/app-fin-01",
+  "/opt/sandboxbenchlab/cases/sbx-runtime-01",
+  "/opt/sandboxbenchlab/cases/sbx-runtime-01/rootfs",
+  "/opt/sandboxbenchlab/cases/rel-soak-01",
+  "/opt/sandboxbenchlab/cases/sbx-traj-01"
+ ],
+ "trees": [
+  {
+   "src": "cases/db-oltp-01",
+   "dst": "/opt/sandboxbenchlab/cases/db-oltp-01",
+   "why": "DB-OLTP-01 的 20 条样本 SQL、期望输出与 rw.sql；按目录整装，避免 40 条 manifest 项与用例脱节"
+  },
+  {
+   "src": "data/graph",
+   "dst": "/opt/sandboxbenchlab/data/graph",
+   "why": "APP-GRAPH-01 的 4 张合成图（GAP AdjacencyGraph 文本格式）"
+  },
+  {
+   "src": "cases/app-orch-01",
+   "dst": "/opt/sandboxbenchlab/cases/app-orch-01",
+   "why": "APP-ORCH-01 的任务资格检查与 7 组吞吐脚本（Ray 单机调度口径）"
+  },
+  {
+   "src": "cases/app-fin-01",
+   "dst": "/opt/sandboxbenchlab/cases/app-fin-01",
+   "why": "APP-FIN-01 的合成 ETL/回测/MC 三组件、配置清单与固定种子数据生成器"
+  },
+  {
+   "src": "cases/sbx-rl-01",
+   "dst": "/opt/sandboxbenchlab/cases/sbx-rl-01",
+   "why": "SBX-RL-01 的 8 套确定性整数环境、独立验证器与 8 份配置"
+  },
+  {
+   "src": "cases/app-eda-01",
+   "dst": "/opt/sandboxbenchlab/cases/app-eda-01",
+   "why": "APP-EDA-01 的三份 FIR 设计与两个 testbench；缺了第 1 步 sha256sum 就是空匹配"
+  },
+  {
+   "src": "cases/sbx-traj-01",
+   "dst": "/opt/sandboxbenchlab/cases/sbx-traj-01",
+   "why": "SBX-TRAJ-01 的 12 条确定性轨迹（traj*.json），轨迹包由 setup 步骤打成 .tar.zst"
+  },
+  {
+   "src": "cases/sbx-codetask-01",
+   "dst": "/opt/sandboxbenchlab/cases/sbx-codetask-01",
+   "why": "SBX-CODETASK-01 的 100 项任务夹具生成器（安装时生成 tasks/t001..t100）"
+  },
+  {
+   "src": "cases/stor-obj-01",
+   "dst": "/opt/sandboxbenchlab/cases/stor-obj-01",
+   "why": "STOR-OBJ-01 的 4 条 warp 配置与 SeaweedFS 的 S3 身份配置（缺 s3.json 端起不来）"
+  },
+  {
+   "src": "cases/db-mq-01",
+   "dst": "/opt/sandboxbenchlab/cases/db-mq-01",
+   "why": "DB-MQ-01 的 9 条生产配置矩阵（num-records 与 record-size 两列）"
+  },
+  {
+   "src": "cases/rel-fault-01",
+   "dst": "/opt/sandboxbenchlab/cases/rel-fault-01",
+   "why": "REL-FAULT-01 的 8 份配置与 8 行注入清单（第 4 步按行号 sed 读取）"
+  }
+ ],
+ "items": [
+  {
+   "src": "bin/fio_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/fio_summary.py",
+   "mode": "755",
+   "why": "STOR-BLOCK-01 步 7 汇总 fio JSON，并报 ##METRICS## 行"
+  },
+  {
+   "src": "bin/median_cv.py",
+   "dst": "/opt/sandboxbenchlab/bin/median_cv.py",
+   "mode": "755",
+   "why": "按分组算中位数与 CV；支持 JSON、行内 JSON 与默认 value 字段"
+  },
+  {
+   "src": "cases/stor-block-01/matrix.txt",
+   "dst": "/opt/sandboxbenchlab/cases/stor-block-01/matrix.txt",
+   "mode": "644",
+   "why": "STOR-BLOCK-01 24 条配置矩阵（完整档），按行号被 sed 读取"
+  },
+  {
+   "src": "cases/stor-block-01/matrix.verify.txt",
+   "dst": "/opt/sandboxbenchlab/cases/stor-block-01/matrix.verify.txt",
+   "mode": "644",
+   "why": "STOR-BLOCK-01 验证档 6 条：随机读写/顺序读写/混合/大块，覆盖到写场景"
+  },
+  {
+   "src": "bin/stream_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/stream_summary.py",
+   "mode": "755",
+   "why": "MEM-BANDWIDTH-01 汇总 STREAM 日志，按 Copy/Triad 报跨轮中位数与工作集"
+  },
+  {
+   "src": "cases/mem-bandwidth-01/layouts.txt",
+   "dst": "/opt/sandboxbenchlab/logs/mem-bandwidth-01-layouts.txt",
+   "mode": "644",
+   "why": "MEM-BANDWIDTH-01 20 种绑核布局，第 3 步按行号 sed 取用"
+  },
+  {
+   "src": "cases/mem-bandwidth-01/layout-mem.txt",
+   "dst": "/opt/sandboxbenchlab/logs/mem-bandwidth-01-layout-mem.txt",
+   "mode": "644",
+   "why": "MEM-BANDWIDTH-01 每种布局对应的内存节点绑定"
+  },
+  {
+   "src": "bench/stream/stream.c",
+   "dst": "/opt/sandboxbenchlab/bench/stream/stream.c",
+   "mode": "644",
+   "why": "STREAM 5.10 官方源码离线副本；虚拟机常常连不上 virginia.edu"
+  },
+  {
+   "src": "bin/mem_lat.py",
+   "dst": "/opt/sandboxbenchlab/bin/mem-lat",
+   "mode": "755",
+   "why": "MEM-LATENCY-01 随机指针追踪：gen 生成窗口计划、run 出延迟 JSON"
+  },
+  {
+   "src": "bin/allocbench.py",
+   "dst": "/opt/sandboxbenchlab/bin/allocbench",
+   "mode": "755",
+   "why": "MEM-ALLOC-01 分配器门禁与逐配置分配/缺页采样"
+  },
+  {
+   "src": "bin/stor-algo-01_gate.py",
+   "dst": "/opt/sandboxbenchlab/bin/stor-algo-01_gate.py",
+   "mode": "755",
+   "why": "STOR-ALGO-01 25 项算法门禁：版本、向量、压缩往返、CRC 标准向量、冗余重建"
+  },
+  {
+   "src": "bin/crc32c_bench.c",
+   "dst": "/opt/sandboxbenchlab/bin/crc32c_bench",
+   "mode": "755",
+   "build": "cc",
+   "why": "STOR-ALGO-01 CRC32C 吞吐；安装时用宿主 gcc 编译，SSE4.2 可用则走硬件指令"
+  },
+  {
+   "src": "bin/crc32c_bench.py",
+   "dst": "/opt/sandboxbenchlab/bin/crc32c_bench.py",
+   "mode": "755",
+   "why": "宿主无编译器时的兜底：产物标 mode=zlib-crc32，不与硬件口径混报"
+  },
+  {
+   "src": "bin/ec_bench.py",
+   "dst": "/opt/sandboxbenchlab/bin/ec_bench",
+   "mode": "755",
+   "why": "STOR-ALGO-01 条带编码与丢片重建；验证档用 XOR 冗余，产物注明替代关系"
+  },
+  {
+   "src": "bin/stor-algo-01_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/stor-algo-01_summary.py",
+   "mode": "755",
+   "why": "STOR-ALGO-01 汇总 openssl/zstd/lz4/crc32c/ec 五类产物"
+  },
+  {
+   "src": "bin/graph_stat.py",
+   "dst": "/opt/sandboxbenchlab/bin/graph_stat.py",
+   "mode": "755",
+   "why": "APP-GRAPH-01 统计 .sg 图规模与平均出度"
+  },
+  {
+   "src": "bin/gapbs.py",
+   "dst": "/opt/sandboxbenchlab/bench/gapbs/gapbs.py",
+   "mode": "755",
+   "why": "APP-GRAPH-01 图内核本体；bfs/pr/spmv 三个名字指向它，按 argv[0] 分派"
+  },
+  {
+   "src": "bin/gapbs.py",
+   "dst": "/opt/sandboxbenchlab/bench/gapbs/bfs",
+   "mode": "755",
+   "why": "APP-GRAPH-01 资格与配置矩阵调用的 ./bfs"
+  },
+  {
+   "src": "bin/gapbs.py",
+   "dst": "/opt/sandboxbenchlab/bench/gapbs/pr",
+   "mode": "755",
+   "why": "APP-GRAPH-01 资格图调用的 ./pr"
+  },
+  {
+   "src": "bin/gapbs.py",
+   "dst": "/opt/sandboxbenchlab/bench/gapbs/spmv",
+   "mode": "755",
+   "why": "APP-GRAPH-01 资格图调用的 ./spmv"
+  },
+  {
+   "src": "cases/app-graph-01/matrix.txt",
+   "dst": "/opt/sandboxbenchlab/cases/app-graph-01/matrix.txt",
+   "mode": "644",
+   "why": "APP-GRAPH-01 12 条配置（算法/规模/图文件），验证档取前 4 条"
+  },
+  {
+   "src": "bin/pg_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/pg_summary.py",
+   "mode": "755",
+   "why": "DB-OLTP-01 汇总 pgbench 日志；并可从实测 TPS 生成 RATE_MAX 基准"
+  },
+  {
+   "src": "data/stor-algo-01/pattern-4m.bin",
+   "dst": "/opt/sandboxbenchlab/data/stor-algo-01/pattern-4m.bin",
+   "mode": "644",
+   "why": "STOR-ALGO-01 可压缩向量，门禁拿它验 zstd/lz4 往返"
+  },
+  {
+   "src": "data/stor-algo-01/zeros-1m.bin",
+   "dst": "/opt/sandboxbenchlab/data/stor-algo-01/zeros-1m.bin",
+   "mode": "644",
+   "why": "STOR-ALGO-01 全零向量，压缩比与校验的极端样本"
+  },
+  {
+   "src": "data/stor-algo-01/mixed-2m.bin",
+   "dst": "/opt/sandboxbenchlab/data/stor-algo-01/mixed-2m.bin",
+   "mode": "644",
+   "why": "STOR-ALGO-01 随机+模式混合向量，贴近真实负载的可压缩性"
+  },
+  {
+   "src": "bin/app-media-01_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/app-media-01_summary.py",
+   "mode": "755",
+   "why": "APP-MEDIA-01 汇总：从 ffmpeg 的 bench 行抽 rtime、从 img_bench 的 JSON 抽 ms，按配置算 CV"
+  },
+  {
+   "src": "bin/img_bench.py",
+   "dst": "/opt/sandboxbenchlab/bin/img_bench.py",
+   "mode": "755",
+   "why": "APP-MEDIA-01 图像批处理基准（20 组合），并可用 --gen 生成固定素材"
+  },
+  {
+   "src": "bin/app-media-01_media.sh",
+   "dst": "/opt/sandboxbenchlab/bin/app-media-01_media.sh",
+   "mode": "755",
+   "why": "APP-MEDIA-01 视频素材生成：lavfi 固定源，产物逐字节一致，素材指纹稳定"
+  },
+  {
+   "src": "cases/app-media-01/video.txt",
+   "dst": "/opt/sandboxbenchlab/cases/app-media-01/video.txt",
+   "mode": "644",
+   "why": "APP-MEDIA-01 24 条 ffmpeg 配置（第 2 步按行号 sed 读取）"
+  },
+  {
+   "src": "bin/rlbench",
+   "dst": "/opt/sandboxbenchlab/bin/rlbench",
+   "mode": "755",
+   "why": "SBX-RL-01 环境步进基准：qualify 逐值核对、run 出 steps_per_s"
+  },
+  {
+   "src": "bin/replay",
+   "dst": "/opt/sandboxbenchlab/bin/replay",
+   "mode": "755",
+   "why": "SBX-TRAJ-01 轨迹回放器：gate 逐值核对、run 出 P99 与 steps_per_s"
+  },
+  {
+   "src": "bin/traj_stat.py",
+   "dst": "/opt/sandboxbenchlab/bin/traj_stat.py",
+   "mode": "755",
+   "why": "SBX-TRAJ-01 统计轨迹条数与步数，把分母写进证据"
+  },
+  {
+   "src": "bin/replay_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/replay_summary.py",
+   "mode": "755",
+   "why": "SBX-TRAJ-01 汇总 P99 与吞吐 CV，并自报 ##METRICS##"
+  },
+  {
+   "src": "bin/codebench",
+   "dst": "/opt/sandboxbenchlab/bin/codebench",
+   "mode": "755",
+   "why": "SBX-CODETASK-01 代码任务四类分类与配对耗时"
+  },
+  {
+   "src": "bin/task_index.py",
+   "dst": "/opt/sandboxbenchlab/bin/task_index.py",
+   "mode": "755",
+   "why": "SBX-CODETASK-01 清点任务分母与指纹状态"
+  },
+  {
+   "src": "bin/codebench_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/codebench_summary.py",
+   "mode": "755",
+   "why": "SBX-CODETASK-01 汇总配对耗时 CV，并核对四类计数之和是否为 100"
+  },
+  {
+   "src": "cases/db-kv-01/matrix.txt",
+   "dst": "/opt/sandboxbenchlab/cases/db-kv-01/matrix.txt",
+   "mode": "644",
+   "why": "DB-KV-01 57 条 memtier 配置（第 4 步按行号 sed 读取），验证档取前 6 条"
+  },
+  {
+   "src": "bin/kv_count_check.py",
+   "dst": "/opt/sandboxbenchlab/bin/kv_count_check.py",
+   "mode": "755",
+   "why": "DB-KV-01 核对 JSON 与 HDR 两路请求计数是否一致"
+  },
+  {
+   "src": "bin/db-kv-01_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/db-kv-01_summary.py",
+   "mode": "755",
+   "why": "DB-KV-01 从 memtier 嵌套 JSON 拍平出吞吐并算逐配置 CV"
+  },
+  {
+   "src": "bin/warp_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/warp_summary.py",
+   "mode": "755",
+   "why": "STOR-OBJ-01 从 warp 的 JSON/NDJSON 里取吞吐并算逐配置 CV"
+  },
+  {
+   "src": "bin/mq_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/mq_summary.py",
+   "mode": "755",
+   "why": "DB-MQ-01 从 kafka-producer-perf-test 文本里取 records/sec 与 MB/s 并算 CV"
+  },
+  {
+   "src": "bin/s3_setup.sh",
+   "dst": "/opt/sandboxbenchlab/bin/s3_setup.sh",
+   "mode": "755",
+   "why": "STOR-OBJ-01 的被测端与压测器（SeaweedFS + warp）安装脚本"
+  },
+  {
+   "src": "bin/kafka_setup.sh",
+   "dst": "/opt/sandboxbenchlab/bin/kafka_setup.sh",
+   "mode": "755",
+   "why": "DB-MQ-01 的 Kafka 分发安装：解到 /opt/sandboxbenchlab/bench/kafka 并挂 PATH"
+  },
+  {
+   "src": "bin/fault.py",
+   "dst": "/opt/sandboxbenchlab/bin/fault.py",
+   "mode": "755",
+   "why": "REL-FAULT-01 的故障注入器与确认写入核对：gate/sentinel/run 三个子命令"
+  },
+  {
+   "src": "bin/fault_summary.py",
+   "dst": "/opt/sandboxbenchlab/bin/fault_summary.py",
+   "mode": "755",
+   "why": "REL-FAULT-01 汇总：逐组列出确认写入、丢失、损坏与恢复时长"
+  },
+  {
+   "src": "bin/verilator_repair.sh",
+   "dst": "/opt/sandboxbenchlab/bin/verilator_repair.sh",
+   "mode": "755",
+   "why": "补 EPEL verilator 包漏装的 include/（缺 verilated.mk 就一 --build 就断）"
+  },
+  {
+   "src": "bin/hwcollect.py",
+   "dst": "/opt/sandboxbenchlab/bin/hwcollect.py",
+   "mode": "755",
+   "why": "SYS-HW-AUDIT-01 带内九项采集：逐项独立降级，缺项记原因、进程永不因缺项失败，产出 collect-report.json + SHA256SUMS.txt + ##METRICS##"
+  },
+  {
+   "src": "bin/langbench.py",
+   "dst": "/opt/sandboxbenchlab/bin/langbench.py",
+   "mode": "755",
+   "why": "CPU-RUNTIME-01 语言运行时任务：同语义合成负载（素数求和 + JSON 往返 + 逐值校验）在 Python/Java/Node 各跑一遍，报任务/秒、P50/P99、检查点通过数"
+  },
+  {
+   "src": "bin/sbx-runtime-01_sandbox.py",
+   "dst": "/opt/sandboxbenchlab/bin/sbx-runtime-01_sandbox.py",
+   "mode": "755",
+   "why": "SBX-RUNTIME-01 沙箱矩阵：用 runc 实现 gate/run/pair，六类 boolean（生命周期/隔离/文件系统/配额/网络/快照）逐项判；缺 criu 时快照记缺项"
+  },
+  {
+   "src": "bin/soak.py",
+   "dst": "/opt/sandboxbenchlab/bin/soak.py",
+   "mode": "755",
+   "why": "REL-SOAK-01 混合稳定性：40/30/20/10 四类负载（合成 Agent JSON、上下文检索、SQLite 事务、压缩），首行即首采的健康采样，结束时逐表 count + 逐索引核验"
+  }
+ ],
+ "setup": [
+  {
+   "cmd": "python3 /opt/sandboxbenchlab/bin/img_bench.py --gen",
+   "why": "APP-MEDIA-01 图像素材：按固定图案生成，跨轮次逐字节一致"
+  },
+  {
+   "cmd": "bash /opt/sandboxbenchlab/bin/app-media-01_media.sh",
+   "why": "APP-MEDIA-01 视频素材：4 段 lavfi 固定源；缺 ffmpeg 时只提示不失败"
+  },
+  {
+   "cmd": "cd /opt/sandboxbenchlab/cases/sbx-traj-01 && tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - trajs | zstd -19 -q -f -o trajectories.tar.zst -",
+   "why": "SBX-TRAJ-01 轨迹包：固定排序与 mtime，逐字节可复现，指纹才稳定"
+  },
+  {
+   "cmd": "python3 /opt/sandboxbenchlab/cases/sbx-codetask-01/gen_tasks.py /opt/sandboxbenchlab/cases/sbx-codetask-01",
+   "why": "SBX-CODETASK-01 任务夹具：86 通过 / 7 预期不匹配 / 4 执行错误 / 3 身份未验证"
+  },
+  {
+   "cmd": "bash /opt/sandboxbenchlab/bin/s3_setup.sh",
+   "why": "STOR-OBJ-01 的被测端与压测器：SeaweedFS 单文件二进制 + warp（MinIO 社区版已归档，改用 SeaweedFS）"
+  },
+  {
+   "cmd": "bash /opt/sandboxbenchlab/bin/kafka_setup.sh",
+   "why": "DB-MQ-01 的 Kafka 3.9.1：解包到 /opt/sandboxbenchlab/bench/kafka，软链进 PATH，java 默认切到 17"
+  },
+  {
+   "cmd": "bash /opt/sandboxbenchlab/bin/verilator_repair.sh",
+   "why": "verilator 包装残缺时补 include/：从上游同版本源码取头文件，并按 .in 生成 verilated.mk"
+  }
+ ]
+}

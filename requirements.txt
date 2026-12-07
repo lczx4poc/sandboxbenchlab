@@ -1,0 +1,21 @@
+# sandboxbenchlab 运行期依赖
+#
+# 平台主程序（platform/*.py 除 labassets 里的实验工具）刻意只用标准库：
+# 这样在一台只有 python3 的机器上也能启动、看计划、读报告。
+# 下面这些是「生成图表、写 Word、跑实验资产」才需要的可选依赖。
+#
+# 安装：python3 -m pip install -r requirements.txt
+# 不装也能跑：缺 Pillow 时截图降级为文本摘录，缺 python-docx 时不生成 Word 版。
+
+# 实验资产里的数值计算（FAISS 索引构建 / 向量检索统计 / 图像处理基准）
+numpy>=1.24
+
+# 测试结果截图（platform/shot.py）。缺它时只输出文本摘要，报告仍可读。
+Pillow>=9.0
+
+# 记录 Word 版（platform/wordrec.py）。缺它时只出 HTML 记录。
+python-docx>=1.0
+
+# 跨机对比工具（tools/_remote.py、tools/compare_hosts.py）走 SSH 时用它。
+# 纯本地跑批不需要。
+paramiko>=3.0

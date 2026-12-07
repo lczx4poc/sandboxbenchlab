@@ -1,0 +1,10 @@
+{
+ "name": "cfg6",
+ "case": 6,
+ "components": [
+  "etl",
+  "backtest",
+  "mc"
+ ],
+ "paths": 2000
+}

@@ -1,0 +1,10 @@
+{
+ "engine": "redis",
+ "endpoint": "127.0.0.1:6380",
+ "clients": 2,
+ "writes_per_client": 200000,
+ "value_size": 64,
+ "duration_s": 9,
+ "timeout_s": 2.0,
+ "fsync": "always"
+}

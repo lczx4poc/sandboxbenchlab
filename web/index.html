@@ -1,0 +1,2488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>sandboxbenchlab 测试平台</title>
+<style>
+:root{
+ --bg:#f6f7f9;--paper:#fff;--ink:#14181f;--ink2:#3d4653;--ink3:#6b7684;
+ --line:#e2e6ec;--line2:#eef1f5;--brand:#126b4f;--brand2:#0d8a63;--soft:#e8f4ef;
+ --warn:#a8620a;--warnsoft:#fdf3e3;--danger:#b42318;--dangersoft:#fdeceb;
+ --info:#1f4f8f;--infosoft:#eaf1fa;--mono:Consolas,"SFMono-Regular",Menlo,monospace;
+ --r:10px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+a{color:var(--brand);text-decoration:none}
+a:hover{text-decoration:underline}
+
+header{position:sticky;top:0;z-index:40;height:54px;display:flex;align-items:center;gap:16px;padding:0 22px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;font-size:13.5px;letter-spacing:.2px}
+.ver{font-size:11px;font-weight:500;color:var(--ink3);border:1px solid var(--line);border-radius:5px;padding:1px 5px;letter-spacing:0;font-family:Consolas,Menlo,monospace}
+.mark{width:24px;height:24px;border-radius:6px;background:linear-gradient(140deg,#126b4f,#1f9c74);display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700}
+nav{display:flex;gap:2px;margin-left:8px}
+nav a{padding:6px 11px;border-radius:7px;color:var(--ink2);font-size:13px}
+nav a:hover{background:var(--line2);text-decoration:none}
+nav a.on{background:var(--soft);color:var(--brand);font-weight:600}
+.spacer{flex:1}
+.envchip{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink3);border:1px solid var(--line);padding:4px 10px;border-radius:20px;background:#fff}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--brand2)}
+.dot.warn{background:#e0a12a}
+main{max-width:1320px;margin:0 auto;padding:22px 22px 90px}
+h1{font-size:20px;margin:6px 0 4px;letter-spacing:-.2px;font-weight:700}
+h2{font-size:15px;margin:26px 0 10px;font-weight:650}
+.sub{color:var(--ink3);font-size:12.5px;margin:0 0 14px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.grid{display:grid;gap:12px}
+.g5{grid-template-columns:repeat(5,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g2{grid-template-columns:1.4fr 1fr;align-items:start}
+.stat{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.stat .l{font-size:11px;color:var(--ink3);letter-spacing:.04em}
+.stat .v{font-size:22px;font-weight:650;line-height:1.3}
+.stat .n{font-size:11.5px;color:var(--ink3)}
+/* 表格：圆角与外框交给外层 .tbl，table 自身不做 overflow/sticky，
+   否则 th 的 sticky 偏移会以 table 自身为滚动容器，导致表头下移压住数据行 */
+.tbl{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px;background:#fff}
+th{background:#f4f6f9;text-align:left;font-size:11.5px;font-weight:600;color:var(--ink2);padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;line-height:1.5}
+td{padding:9px 12px;border-bottom:1px solid var(--line2);vertical-align:middle;line-height:1.55}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#fafbfd}
+td.mono,.mono{font-family:var(--mono);font-size:11.5px;font-variant-numeric:tabular-nums}
+td.mono{white-space:nowrap}
+.col-note{font-size:12px;color:var(--ink2);line-height:1.5}
+.bgroup{display:flex;gap:5px;flex-wrap:wrap}
+.btn.mini{padding:2px 9px;font-size:11.5px;border-radius:6px;line-height:1.5}
+/* 用例详情抽屉 */
+#drawer{position:fixed;inset:0;z-index:80;display:none}
+#drawer.open{display:block}
+#drawer .mask{position:absolute;inset:0;background:rgba(16,24,32,.34)}
+#drawer .panel{position:absolute;right:0;top:0;bottom:0;width:min(820px,94vw);background:var(--paper);box-shadow:-10px 0 34px rgba(16,24,32,.2);display:flex;flex-direction:column}
+#drawer .dhead{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+#drawer .dhead .t{font-size:15px;font-weight:650;line-height:1.4}
+#drawer .dbody{overflow:auto;padding:4px 20px 44px}
+#drawer h3{font-size:12px;margin:20px 0 8px;color:var(--ink3);font-weight:650;letter-spacing:.06em}
+#drawer .lead{background:var(--soft);border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.65;color:#14513c;margin:12px 0 0}
+pre.cmd{background:#f7f9fb;color:#24313d;border:1px solid var(--line);padding:10px 12px;border-radius:8px;font-family:var(--mono);font-size:11.5px;line-height:1.65;overflow:auto;margin:0;white-space:pre-wrap;word-break:break-all}
+pre.code{background:#0f1620;color:#c8d6e5;padding:10px 12px;border-radius:8px;font-family:var(--mono);font-size:11px;line-height:1.6;overflow:auto;max-height:380px;margin:8px 0 0;white-space:pre}
+pre.code .ln{color:#5c7089;user-select:none;display:inline-block;width:30px;text-align:right;margin-right:10px}
+#drawer details{margin:6px 0}
+#drawer summary{cursor:pointer;font-size:12.5px;color:var(--ink2);padding:4px 0}
+#drawer .grid2{display:grid;grid-template-columns:132px 1fr;gap:4px 12px;font-size:12.5px}
+#drawer .grid2 .k{color:var(--ink3)}
+/* 判定口径块 */
+#drawer .jrule{border:1px solid var(--line);border-radius:9px;padding:11px 13px;background:var(--soft)}
+#drawer .jr-top{display:flex;align-items:center;gap:9px;margin-bottom:7px;flex-wrap:wrap}
+#drawer .jt{font-size:11.5px;font-weight:650;padding:2px 9px;border-radius:20px}
+#drawer .jt-stability{background:#e8f0fb;color:#1b4f8a}
+#drawer .jt-passrate{background:#f1ebfa;color:#5b3a8c}
+#drawer .jt-boolean{background:#e6f4ec;color:#1d6b45}
+#drawer .jt-threshold{background:#fbf0e3;color:#8a5a12}
+#drawer .jt-soak{background:#fbe9e6;color:#8f2f22}
+#drawer .jr-body{font-size:12.5px;line-height:1.62;color:var(--ink2)}
+#drawer .jr-order{margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:3px;font-size:11.5px;color:var(--ink2)}
+#drawer .jr-order .st{background:#fff;border:1px solid var(--line);border-radius:5px;padding:1px 7px}
+#drawer .jr-order .ar{color:var(--ink3);padding:0 1px}
+#drawer .jr-note{margin-top:7px;font-size:11.5px;color:var(--ink3)}
+.t-runs{table-layout:fixed}
+.t-runs td,.t-runs th{overflow:hidden;text-overflow:ellipsis}
+.b{display:inline-block;padding:1px 7px;border-radius:4px;font-size:10.5px;font-weight:700;font-family:var(--mono);line-height:1.7;white-space:nowrap}
+.PASS,.READY{background:var(--soft);color:var(--brand)}
+.LIMITED,.DEGRADED,.WARN{background:var(--warnsoft);color:var(--warn)}
+.FAIL{background:var(--dangersoft);color:var(--danger)}
+.BLOCKED,.NOT_RUN,.NA{background:#eef1f5;color:var(--ink3)}
+.run-state{background:var(--infosoft);color:var(--info)}
+.run-state.paused{background:#fff2dd;color:#a8620a}
+.b.paused{background:#fff2dd;color:#a8620a}
+/* 待确认卡片：整轮停在这一步，页面上必须一眼看见，不能只是日志里一行 */
+#pauseBox{border:1px solid #f0d9b0;background:#fffbf2}
+#pauseBox .ph{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+#pauseBox .ph b{font-size:14px}
+#pauseBox .row{margin:8px 0;font-size:13px;line-height:1.65}
+#pauseBox .k{color:var(--ink3);display:inline-block;min-width:44px}
+#pauseBox .note{width:100%;min-height:52px;font:inherit;font-size:12.5px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;resize:vertical}
+#pauseBox .gitem{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px dashed var(--line)}
+#pauseBox .gitem .id{font-family:var(--mono);font-size:11.5px;color:var(--ink3);min-width:90px}
+#pauseBox .gitem .msg{flex:1;font-size:12.5px;line-height:1.6}
+#pauseBox .gitem label{font-size:12px;white-space:nowrap;color:var(--ink2)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink2);padding:6px 13px;border-radius:8px;font-size:12.5px}
+.btn:hover{border-color:#c9d1db;color:var(--ink)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand2)}
+.btn.danger{color:var(--danger);border-color:#f0c9c6}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+input[type=text],input[type=number],select{font:inherit;font-size:12.5px;padding:5px 9px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink)}
+input[type=text]:focus,select:focus{outline:2px solid #cfe7dd;border-color:var(--brand)}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.chip{padding:4px 11px;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--ink2);font-size:12px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hidden{display:none!important}
+#selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:60;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;align-items:center;gap:14px;font-size:12.5px;box-shadow:0 8px 28px rgba(16,24,32,.10)}
+#selbar b{color:var(--brand)}
+#selbar .btn{background:#fff;border-color:var(--line);color:var(--ink2)}
+#selbar .btn.primary{background:var(--brand2);border-color:var(--brand2);color:#fff}
+.bar{height:8px;border-radius:5px;background:var(--line2);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#126b4f,#1f9c74);width:0;transition:width .3s}
+.gbar{display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:14px 0 0}
+.gbar .gl{font-size:12.5px;color:var(--ink2)}
+.gbar .gl b{font-size:13px;color:var(--ink);margin-right:8px}
+.gbar .gl .hint{color:var(--ink3)}
+.gsum{display:flex;gap:6px;font-size:11px}
+.gsum .g{font-family:var(--mono);padding:1px 8px;border-radius:9px;background:var(--line2);color:var(--ink2)}
+.gsum .g.PASS{background:#eaf7ef;color:#126b4f}
+.gsum .g.WARN{background:var(--warnsoft);color:var(--warn)}
+.gsum .g.FAIL{background:var(--dangersoft);color:var(--danger)}
+.gsum .g.NA{background:#eef1f5;color:var(--ink3)}
+.gates{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0}
+.gate{border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:#fff;font-size:11px;cursor:pointer;overflow:hidden}
+.gate:hover{border-color:#8fb9ab}
+.gate.sel{box-shadow:0 0 0 2px #8fb9ab inset}
+.gate .c{font-family:var(--mono);font-size:10.5px;color:var(--ink3)}
+.gate .n{font-size:10.5px;color:var(--ink2);margin:1px 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gate .s{font-weight:600;font-size:11.5px}
+.gate.PASS{border-color:#bfe3d2;background:#f4fbf7}
+.gate.WARN{border-color:#ecd9ae;background:#fdf9f0}
+.gate.FAIL{border-color:#f0c9c6;background:#fdf4f3}
+.gate.NA{border-color:var(--line);background:#f7f8fa}
+.gna{margin:2px 0 0}
+.nalink{background:none;border:0;padding:0;font-size:11.5px;color:var(--ink3);cursor:pointer;border-bottom:1px dotted var(--ink3)}
+.nalink:hover{color:var(--ink2)}
+.gdet{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:#fbfcfd;font-size:12.5px}
+.gdet .h{font-weight:600;margin-bottom:5px;display:flex;align-items:center;gap:8px}
+.gdet .kv2{display:grid;grid-template-columns:64px 1fr;gap:3px 10px}
+.gdet .kv2 .k{color:var(--ink3)}
+.log{background:#f8fafc;color:#24313d;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;height:240px;overflow:auto;font-family:var(--mono);font-size:11.5px;line-height:1.7}
+.log div{white-space:pre-wrap;word-break:break-all}
+.log .t{color:#8a97a5}
+.log .ok{color:#1d6b45}
+.log .er{color:#b23b32}
+.case-row{cursor:pointer}
+.case-row.sel{background:#f4fbf7}
+.pill{font-size:11px;padding:1px 7px;border-radius:10px;background:var(--line2);color:var(--ink3)}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:3px 12px;font-size:12.5px}
+.kv dt{color:var(--ink3)}
+.kv dd{margin:0}
+ul.tight{margin:6px 0;padding-left:19px;font-size:12.5px}
+ul.tight li{margin:3px 0}
+.alert{border-left:3px solid var(--warn);background:var(--warnsoft);padding:9px 13px;border-radius:0 8px 8px 0;font-size:12.5px;margin:10px 0}
+.alert.info{border-color:var(--info);background:var(--infosoft)}
+.alert.danger{border-color:var(--danger);background:var(--dangersoft)}
+.empty{color:var(--ink3);font-size:12.5px;padding:18px 0;text-align:center}
+
+/* 用例表：10 列，窄屏下让外层 .tbl 横向滚动，而不是把「详情」压成竖排 */
+.t-cases{min-width:1180px}
+.t-cases td:last-child,.t-cases th:last-child{white-space:nowrap}
+
+/* 测试档位卡片 */
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tier{border:1px solid var(--line);border-radius:8px;padding:12px 13px;cursor:pointer;background:#fff;transition:border-color .15s,box-shadow .15s}
+.tier:hover{border-color:#b9c9dc}
+.tier.on{border-color:var(--brand);box-shadow:0 0 0 2px rgba(18,107,79,.13);background:#fcfefd}
+.tier .tn{font-size:13.5px;font-weight:650;display:flex;align-items:center;gap:6px}
+.tier .tn .tick{width:15px;height:15px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:9px;color:#fff;background:#fff}
+.tier.on .tn .tick{background:var(--brand);border-color:var(--brand)}
+.tier .td{font-size:11.5px;color:var(--ink3);margin:5px 0 8px;line-height:1.55}
+.tier .tr{font-size:11.5px;color:var(--ink2);line-height:1.7}
+.tier .tr b{font-weight:600}
+.tier .ts{font-size:11.5px;color:var(--ink2);font-family:var(--mono);margin-top:8px;padding-top:8px;border-top:1px dashed var(--line2);line-height:1.7}
+.tier .fit{font-size:11.5px;margin-top:7px}
+.tier .fit.ok{color:var(--brand)}
+.tier .fit.no{color:var(--warn)}
+.tier .adv{margin-top:8px;font-size:11.5px;padding:5px 8px;border-radius:6px;background:var(--warnsoft);color:var(--warn)}
+#tierForm{margin-top:14px;display:none}
+#tierForm.open{display:block}
+#tierForm .kv{grid-template-columns:150px 1fr 150px 1fr;gap:6px 12px}
+#tierForm .why{font-size:11px;color:var(--ink3);margin-top:2px}
+@media(max-width:1100px){.g5,.g4{grid-template-columns:repeat(2,1fr)}.g2{grid-template-columns:1fr}.gates{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* ── 对比 ───────────────────────────────────────────── */
+.drop{border:1.5px dashed #c9d3de;border-radius:10px;padding:22px 16px;text-align:center;font-size:12.5px;color:var(--ink2);background:#fbfcfd;transition:border-color .15s,background .15s}
+.drop.hot{border-color:var(--brand);background:var(--soft);color:var(--brand)}
+.linkbtn{color:var(--brand);cursor:pointer;text-decoration:underline}
+.cmp-list{display:grid;gap:8px}
+.cmp-item{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:10px 13px}
+.cmp-item .idx{width:22px;height:22px;border-radius:6px;background:var(--soft);color:var(--brand);font-size:11.5px;font-weight:700;display:grid;place-items:center;flex:none}
+.cmp-item .nm{font-weight:600;font-size:12.5px}
+.cmp-item .mt{font-size:11.5px;color:var(--ink3)}
+.cmp-item .x{margin-left:auto;border:none;background:transparent;color:var(--ink3);font-size:16px;line-height:1;padding:2px 6px;border-radius:6px}
+.cmp-item .x:hover{background:var(--dangersoft);color:var(--danger)}
+#cmpBar{position:fixed;right:22px;bottom:18px;z-index:60;width:340px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 34px rgba(16,24,32,.16);display:none}
+#cmpBar.on{display:block}
+#cmpBar .h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line2);font-size:12.5px;font-weight:650}
+#cmpBar .b{padding:10px 12px;display:grid;gap:6px;max-height:230px;overflow:auto}
+#cmpBar .row{display:flex;align-items:center;gap:8px;font-size:12px}
+#cmpBar .row .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cmpBar .row .x{border:none;background:transparent;color:var(--ink3);cursor:pointer;font-size:14px}
+#cmpBar .f{padding:10px 12px;border-top:1px solid var(--line2);display:flex;gap:8px}
+#cmpBar .f .btn{flex:1;text-align:center}
+.modal{position:fixed;inset:0;z-index:85;display:none}
+.modal.on{display:block}
+.modal .mask{position:absolute;inset:0;background:rgba(16,24,32,.34)}
+.modal .box{position:absolute;left:50%;top:8vh;transform:translateX(-50%);width:min(720px,94vw);background:#fff;border-radius:12px;box-shadow:0 18px 50px rgba(16,24,32,.22);display:flex;flex-direction:column;max-height:76vh}
+.modal .hd{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.modal .hd .t{font-weight:650;font-size:14px}
+.modal .bd{padding:4px 8px 12px;overflow:auto}
+.modal .ft{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.pick{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;font-size:12.5px}
+.pick:hover{background:#fafbfd}
+.pick input{margin:0}
+.pick .m{color:var(--ink3);font-size:11.5px}
+.matrix td{text-align:center;padding:6px 8px}
+.matrix td:first-child,.matrix td:nth-child(2){text-align:left}
+.matrix .v{font-family:var(--mono);font-size:10.5px}
+.diffcard{border-left:3px solid var(--danger);background:#fff;border:1px solid var(--line);border-left-width:3px;border-radius:0 9px 9px 0;padding:10px 13px;margin:8px 0}
+.diffcard.metric{border-left-color:var(--warn)}
+.diffcard .h{font-weight:650;font-size:12.5px;margin-bottom:4px}
+.diffcard .l{font-size:12px;color:var(--ink2)}
+.note-line{border-radius:9px;padding:9px 13px;font-size:12.5px;margin:8px 0;line-height:1.65}
+.note-line.ok{background:var(--soft);color:#14513c}
+.note-line.warn{background:var(--warnsoft);color:#7a4a08}
+.note-line.info{background:var(--infosoft);color:#1b3f6e}
+.bars{display:flex;gap:2px;height:6px;border-radius:4px;overflow:hidden;margin-top:7px;background:var(--line2)}
+.bars i{display:block;height:100%}
+.bars .b1{background:#1f9c74}.bars .b2{background:#e0a12a}.bars .b3{background:#d0453b}
+.bars .b4{background:#9aa5b4}.bars .b5{background:#c8d0da}
+.pos{color:var(--brand)}.neg{color:var(--danger)}
+.btn.cmp-on{background:var(--soft);border-color:#cfe7dd;color:var(--brand)}
+.charts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(478px,1fr))}
+.chart{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 15px 11px}
+.chart .ch-h{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.chart .ch-h b{font-size:13px}
+.chart .ch-u{font-size:11px;color:var(--ink3)}
+.chart .ch-l{display:flex;gap:13px;flex-wrap:wrap;font-size:11.5px;color:var(--ink2);margin:6px 0 2px}
+.chart .ch-l .lg{display:inline-flex;align-items:center;gap:5px}
+.chart .ch-l i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.chart .ch-n{font-size:11.5px;color:var(--ink3);line-height:1.6;margin-top:5px;
+ border-top:1px dashed var(--line);padding-top:6px}
+@media(max-width:900px){.charts{grid-template-columns:1fr}}
+</style>
+<style>
+/* 语言切换：与 envchip 同一视觉层级，不抢导航的注意力 */
+.langsw{display:flex;gap:1px;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff}
+.langsw button{border:0;background:transparent;color:var(--ink3);font-size:11.5px;padding:3px 9px;line-height:1.6}
+.langsw button.on{background:var(--soft);color:var(--brand);font-weight:600}
+</style>
+<script>
+/* 界面语言：?lang= 优先，其次上次的选择，默认中文。
+   中文字面就写在 HTML 与 JS 里当兜底，EN 只放译文——缺译时回落中文，
+   不会出现空白或裸露的 key。 */
+const LANG_KEYS = ["zh", "en"];
+const LANG = (function () {
+  var q = null;
+  try { q = new URLSearchParams(location.search).get("lang"); } catch (e) {}
+  if (LANG_KEYS.indexOf(q) >= 0) return q;
+  var v = null;
+  try { v = localStorage.getItem("sbl_lang"); } catch (e) {}
+  return LANG_KEYS.indexOf(v) >= 0 ? v : "zh";
+})();
+
+/* 译文表。键按「区域.对象」命名，与 data-i18n 一一对应。 */
+const EN = {
+  "brand.suffix": "Test Platform",
+  "nav.cases": "Cases",
+  "nav.runs": "Runs",
+  "nav.compare": "Compare",
+  "nav.ledger": "Ledger",
+  "nav.settings": "Settings",
+  "env.probing": "Detecting environment…",
+  "lang.title": "Switch language",
+
+  "cases.h1": "Case Catalog",
+  "cases.sub": "36 cases in 10 groups. The sizes shown are the ones <b>after tier fitting</b>, not the raw values from the plan; thresholds do not move with the tier.<br>The step executor and verifiers are wired in: of 48 checks, <b>12</b> are decided straight from evidence, <b>23</b> by a verifier reading artifacts, <b>13</b> await human confirmation. When an artifact or the baseline reading is missing, the check stays pending rather than guessing.",
+  "chip.all": "All",
+  "chip.universal": "Universal",
+  "chip.ready": "Runnable",
+  "chip.degraded": "Degraded",
+  "chip.blocked": "Blocked here",
+  "filter.allGroups": "All groups",
+  "filter.searchPh": "Search ID or name",
+  "btn.preset": "Load recommended plan",
+  "btn.clearSel": "Clear selection",
+  "btn.exportXls": "Export Excel",
+  "btn.exportDoc": "Export Word",
+  "tip.export": "Export the case list (selected rows if any, otherwise the current filter)",
+  "col.checkAll": "Select all listed (cases that cannot run are not selectable)",
+  "col.id": "ID",
+  "col.case": "Case",
+  "col.group": "Group",
+  "col.prio": "Priority",
+  "col.fitness": "Runnable here",
+  "col.note": "Notes / block reason",
+  "col.fit": "Tier fit",
+  "col.repeat": "Repeat",
+
+  "runs.h1": "Runs",
+  "runs.sub": "One run is one auditable measurement. A stopped run is not resumed — start a new run to re-measure.",
+
+  "run.backList": "← Back to list",
+  "run.stop": "Stop this run",
+  "run.openReport": "Open report",
+  "run.record": "Test record",
+  "run.recordWord": "Word",
+  "run.recordPdf": "PDF",
+  "run.pkg": "Attachment bundle",
+  "run.evidence": "Evidence index",
+  "run.title": "Run",
+  "run.waiting": "Waiting",
+  "gate.title": "Pre-flight checks",
+  "gate.hint": "20 items, run once before each round; full tier blocks strictly, verify and custom tiers only disclose",
+  "prog.title": "Case progress",
+  "log.title": "Live log",
+  "col.env": "Env",
+  "col.verdict": "Verdict",
+  "col.cost": "Elapsed",
+  "col.reason": "Reason",
+
+  "compare.h1": "Compare",
+  "compare.sub": "Put two or more rounds side by side. Verdicts use the same thresholds, so they are comparable; numbers depend on tier and machine spec, so treat them as reference only.",
+  "compare.fromRuns": "Pick from runs on this platform",
+  "compare.fromRunsSub": "Two rounds of the same machine at different times, or two tiers within one round — both work.",
+  "compare.pickBtn": "Choose runs…",
+  "compare.pickHint": "You can also click “Add to compare” on any row in the Runs list",
+  "compare.upload": "Upload another machine's bundle",
+  "compare.uploadSub": "Another machine finishes on its own platform; bring its bundle (.zip) over. Only 00-run.json and each case's metrics.json are read — nothing is uploaded or executed.",
+  "compare.drop": "Drop the bundle here",
+  "compare.or": "or",
+  "compare.chooseFile": "Choose files",
+  "compare.multi": "multiple selection allowed",
+  "compare.pending": "Pending",
+  "compare.start": "Start comparison",
+  "compare.clear": "Clear",
+  "compare.history": "Past comparisons",
+  "compare.back": "← Back to compare",
+  "compare.openReport": "Open comparison report",
+  "compare.download": "Download report",
+  "cmp.title": "Comparison",
+
+  "ledger.h1": "Ledger",
+  "ledger.sub": "Raw records of stops, failures and blocks. Later runs do not overwrite these entries.",
+
+  "settings.h1": "Settings",
+  "settings.sub": "Threshold changes are audited; re-detect the environment after changing them.",
+  "set.device": "Test device",
+  "set.deviceSub": "Records this machine's configuration. A case's actual size = <b>machine capability ∩ tier cap</b>, neither side is exceeded; the rows marked “after tier” are the values actually used. The platform does not manage multiple machines — whichever machine you copy it to is the machine under test.",
+  "set.tier": "Test tier",
+  "set.tierSub": "The tier decides how large a run is on this machine. Switching tiers only changes sizes (density levels, pooling samples, soak duration, repeat count) and <b>never changes performance thresholds</b> — keep-rate 90% or p99 caps stay put, otherwise scores from different tiers could not be compared. A tier is a nominal target, not a gate: shortfalls are reported below and do not prevent running.",
+  "set.custom": "Custom sizes (size parameters only; thresholds are not adjustable here)",
+  "btn.tierReset": "Reset to verify-tier values",
+  "btn.tierSave": "Save tier",
+  "set.tierHint": "After saving, the catalog re-displays sizes under the new tier; finished runs are unaffected.",
+  "btn.save": "Save",
+  "btn.reprobe": "Re-detect environment",
+  "set.deploy": "Deployment & migration",
+  "set.li1": "No external runtime dependency (Python 3.9+ standard library + SQLite); copy the whole directory to the target server and run it.",
+  "set.li2": "Start: <span class='mono'>python3 platform/server.py --port 8000</span>",
+  "set.li3": "After moving to another machine, click “Re-detect environment”; cases that cannot run are re-evaluated automatically.",
+  "set.li4": "Evidence lives in <span class='mono'>evidence/r-YYYYmmdd-HHMMSS/</span>, with 00-pre / 10-gate / 20-run / 30-audit / 90-report.",
+  "set.loading": "Reading…",
+  "set.reading": "Reading…",
+
+  "sel.selected": "Selected",
+  "sel.unit": "",
+  "sel.planName": "Quick verify",
+  "sel.long": "Include long-running cases",
+  "btn.start": "Build plan and start",
+
+  "drawer.close": "Close",
+
+  "unit.groups": "groups",
+  "unit.cores": "cores",
+  "unit.levels": "levels",
+  "unit.times": "samples",
+  "unit.zones": "",
+  "word.yes": "yes",
+  "word.no": "no",
+  "word.has": "yes",
+  "word.none": "none",
+
+  "stat.total": "Total cases",
+  "stat.long": "Long-running",
+  "stat.long.note": "24 h or more per the plan; needs a full-day window",
+  "stat.universal": "Universal set",
+  "stat.universal.note": "Device-agnostic; runs on any machine",
+  "stat.ready": "Runnable as-is",
+  "stat.ready.note": "All required capabilities present",
+  "stat.degraded": "Runnable degraded",
+  "stat.degraded.note": "Runs, but the conclusion holds only for this environment",
+  "stat.blocked": "Blocked here",
+  "stat.blocked.note": "States what is missing; shelved cases state why they are not run",
+
+  "chain.noJavac": " (no javac)",
+  "envnote.tier": "Tier",
+  "envnote.strict": " (strict: pre-flight checks may block)",
+  "envnote.loose": " (general: checks are disclosed, never block)",
+  "envnote.sandbox": "Per sandbox",
+  "envnote.density": "Density",
+  "envnote.pool": "Pooling",
+  "envnote.soak": "Soak",
+  "envnote.fitOk": "This machine meets the tier",
+  "envnote.fitNo": "Below the nominal tier: the device may cap the size",
+  "envnote.env": "Env: ",
+  "envnote.arch": "arch",
+  "envnote.runtime": "runtime",
+  "envnote.none": "none",
+  "envnote.image": "image",
+  "envnote.notset": "not configured",
+  "envnote.thermal": "thermal zones:",
+  "envnote.chain": "image toolchain",
+  "envnote.chainFix": "missing ones can be installed inside the image (dnf install nodejs java-17-openjdk-devel), or rebuild the image on the Settings page",
+  "envnote.sim": "not a target machine: numbers only validate the flow",
+
+  "cases.none": "No matching cases",
+  "cases.adaptDefault": "As planned",
+  "cases.shelved": "Shelved",
+  "cases.detail": "Details",
+
+  "pv.title": "Before starting: ",
+  "pv.close": "Close",
+  "pv.cases": "cases",
+  "pv.steps": "command steps",
+  "pv.human": "manual points",
+  "pv.halt": "protective stops",
+  "pv.note": "Step and manual counts are taken from the plan text, not estimated; execution order matches the real run.",
+  "pv.gaps": "Resolve before starting",
+  "pv.gapsNote": "Unconfirmed config items still run, but no case gets a pass verdict; cases that cannot run here are recorded as BLOCKED.",
+  "pv.noGaps": "Nothing blocking.",
+  "pv.humanTitle1": "Points needing a human: ",
+  "pv.humanTitle2": "",
+  "pv.seq": "#",
+  "pv.case": "Case",
+  "pv.act": "Action",
+  "pv.more1": "",
+  "pv.more2": " more; prompted one by one during the run.",
+  "pv.longTitle": "Long-running cases",
+  "pv.longNote": " — these need a dedicated window; do not mix with other tests.",
+  "pv.back": "Back",
+  "pv.go": "Confirm and start",
+  "pv.blockedSuffix": "cannot run here: ",
+  "pv.pendingCfg1": "config list unconfirmed (",
+  "pv.pendingCfg2": " items, ",
+  "pv.pendingCfg3": " imported)",
+  "pv.fail": "Preview failed: ",
+
+  "run.starting": "Starting…",
+  "run.fail": "Failed to start: ",
+
+  "exp.notLoaded": "The catalog is still loading; try again in a moment",
+  "exp.none": "No cases to export",
+  "exp.generating": "Generating…",
+  "exp.filename": "test-cases",
+  "exp.fail": "Export failed: ",
+
+  "unit.cases": "",
+  "vl.PASS": "Pass",
+  "vl.LIMITED": "Limited",
+  "vl.FAIL": "Fail",
+  "vl.BLOCKED": "Blocked",
+  "vl.NOT_RUN": "Not run",
+  "vl.NA": "N/A",
+  "state.paused": "awaiting",
+  "state.awaitHuman": "awaiting human",
+  "state.running": "running",
+
+  "runs.none": "No runs yet. Pick a few cases from the catalog and start one.",
+  "runs.th.state": "State",
+  "runs.th.env": "Env",
+  "runs.th.result": "Result",
+  "runs.th.start": "Start",
+  "runs.th.end": "End",
+  "runs.th.cmp": "Compare",
+  "runs.added": "Added",
+  "runs.addCmp": "Add to compare",
+
+  "cmp.limit": "At most 8 results per comparison; more columns become unreadable.",
+  "cmp.notLoaded": "This run is not loaded yet; refresh the runs list and try again",
+  "cmp.queue": "Comparison queue",
+  "cmp.collapse": "Collapse",
+  "cmp.clear": "Clear",
+  "cmp.barEmpty": "Nothing added yet",
+  "cmp.needTwo": "At least two results needed",
+  "cmp.pkgTag": " · bundle",
+  "cmp.remove": "Remove",
+  "cmp.queueEmpty": "The queue is empty. Add from the Runs list, or upload a bundle.",
+  "cmp.needTwoAlert": "Pick at least two results to compare.",
+  "cmp.doing": "Comparing…",
+  "cmp.fail": "Comparison failed: ",
+
+  "cmpv.loading": "Loading comparison…",
+  "cmpv.title": "Comparison: ",
+  "cmpv.items": "results",
+  "cmpv.cases": "cases",
+  "cmpv.comparable": "comparable",
+  "cmpv.same": "consistent",
+  "cmpv.diff": "different",
+  "cmpv.single": "single-sided",
+  "cmpv.at": "generated at",
+
+  "hist.th.id": "ID",
+  "hist.th.items": "Results",
+  "hist.th.cases": "Cases",
+  "hist.th.diff": "Verdict diffs",
+  "hist.th.time": "Generated",
+  "hist.th.report": "Report",
+  "hist.open": "Open",
+  "hist.none": "No comparisons yet.",
+  "hist.fail": "Failed to load: ",
+
+  "up.pickZip": "Choose a bundle (.zip)",
+  "up.fail": " could not be parsed: ",
+
+  "pick.title": "Pick runs to compare",
+  "pick.cancel": "Cancel",
+  "pick.add": "Add to queue",
+  "pick.none": "No finished runs yet.",
+
+  "row.item": "Item",
+  "row.device": "Device under test",
+  "row.os": "OS",
+  "row.arch": "Arch / kernel",
+  "row.mem": "Memory / swap",
+  "row.runtime": "Container runtime",
+  "row.image": "Base image",
+  "row.tier": "Test tier",
+  "row.time": "Start / end",
+  "row.source": "Source",
+  "row.srcfile": "Source file",
+  "row.id": "ID",
+  "row.case": "Case",
+  "row.metric": "Metric",
+  "row.unit": "Unit",
+
+  "src.pkg": "bundle",
+  "src.pkgOld": "bundle (legacy)",
+  "src.run": "run on this platform",
+
+  "cpu.physical": "physical cores",
+  "cpu.logical": "logical cores",
+  "cpu.smtOff": " (SMT off)",
+
+  "cmp.sec1": "1. Results compared",
+  "cmp.sec2": "2. Verdict distribution",
+  "cmp.sec3": "3. Metric comparison",
+  "cmp.sec3a": "cases have quantified metrics, drawn as",
+  "cmp.sec3b": "charts; the other",
+  "cmp.sec3c": "are verdict-type (yes/no, success/failure) with no numbers to compare — that is not missing data. Same chart means same unit; closer bars mean the two sides are more alike. A dashed slot means that source did not run the case.",
+  "cmp.sec3none": "No source produced quantified metrics, so this comparison can only compare verdicts. A legacy bundle carries a single metric; re-export once and charts appear.",
+  "cmp.sec4": "4. Verdict matrix",
+  "cmp.sec4note": "How the same case was judged on different devices. Thresholds are identical, so verdicts are comparable.",
+  "cmp.sec5": "5. Differences (",
+  "cmp.sec5b": " items)",
+  "cmp.sec5none": "No verdict differences, and no metric differs by more than 5%.",
+  "cmp.sec6": "6. Metric detail",
+  "cmp.sec6note": "Every quantified metric of every case, ordered ratios first and absolute values after. Percentages are relative to the first source that has a value; arrow colour follows the metric's better direction: green is better, red is worse.",
+  "cmp.sec6none": "No case produced quantified metrics; this comparison can only compare verdicts.",
+  "cmp.sec7": "7. Pre-flight gate comparison",
+  "cmp.sec7note": "Conclusions are compared layer by layer — no combined score, no ranking: items with different verdicts cannot be added up.",
+  "cmp.gateNa": "N/A",
+  "cmp.missing": "not run",
+  "cmp.noVerdict": "no verdict",
+  "cmp.verdictDiff": "verdict differs",
+  "cmp.metricDiff": "metric differs by more than 5%",
+
+  "run.plan": "Plan",
+  "run.envLabel": "Env",
+  "run.evLabel": "Evidence",
+  "run.pausedTitle": "Awaiting human confirmation; reports can only be generated after this run ends",
+  "run.logEnded": "This run has ended; the live log is not replayed. Per-round raw output is under 20-run/<case>/r<n>/ in the evidence directory.",
+  "state.pausedLong": "awaiting",
+  "prog.thisRound": "this round",
+
+  "run.ph.queued": "Queued",
+  "run.ph.gating": "Pre-flight",
+  "run.ph.running": "Running",
+  "run.ph.stopping": "Stopping",
+  "run.ph.auditing": "Auditing",
+  "run.ph.paused": "Awaiting human",
+  "run.ph.done": "Done",
+  "run.ph.aborted": "Aborted",
+
+  "retry.whyFail": "A check clearly failed",
+  "retry.whyLimited": "No verdict, or repeatability below threshold",
+  "retry.whyNotRun": "Not executed, or awaiting human confirmation",
+  "retry.whyBlocked": "Missing dependency",
+  "retry.title": "Suggested re-run:",
+  "retry.unit": "items",
+  "retry.pick": "Select these",
+
+  "pv.humanTitle": "Human confirmation needed",
+  "pause.stepNo": "step",
+  "pause.stepUnit": "",
+  "pause.act": "Action",
+  "pause.chk": "Check",
+  "pause.noChk": "No check written for this step; judge from the plan text",
+  "pause.hint": "The command stops before this step. On pass, the step runs and every later step continues; on reject, this case is recorded as failed and later cases still run. Steps already executed are never re-run.",
+  "pause.notePh": "Note (written to the ledger, optional)",
+  "pause.pass": "Pass and continue",
+  "pause.reject": "Reject",
+  "pause.gateTitle": "Pre-flight confirmation needed",
+  "pause.gateSub": "The command already ran; confirming only re-judges, it does not re-run",
+  "pause.gateHint": "These checks can only be confirmed on site (licences, windows, peers, device presence). Leaving them blank means not inspected: the item stays pending and no overall verdict is given — blank never becomes a pass.",
+  "pause.gateSubmit": "Submit and re-judge",
+  "pause.seeEv": "View evidence",
+  "pause.needOne": "Give at least one pre-flight verdict. Items you have not inspected can stay blank; they remain pending.",
+  "pause.submitted": "human verdict submitted, resuming from the breakpoint",
+  "pause.submitFail": "Submit failed: ",
+
+  "ev.title": " — evidence",
+  "ev.files": "files",
+  "ev.root": "Root",
+  "ev.readonly": "read-only, sealed and immutable",
+  "ev.path": "Path",
+  "ev.size": "Size",
+  "ev.fail": "Failed to read evidence: ",
+  "evIndex.title": "Evidence index",
+
+  "gate.PASS": "Pass",
+  "gate.WARN": "Warn",
+  "gate.FAIL": "Fail",
+  "gate.value": "Measured",
+  "gate.detail": "Detail",
+  "gate.basis": "Basis",
+  "gate.basisNA": "This machine lacks the capability for this check; it counts as neither pass nor fail",
+  "gate.basisWARN": "Hardware items are downgraded under the pre-study stance and disclosed in the report",
+  "gate.basisOK": "Judged by the plan's criteria",
+  "gate.naBtn": "N/A on this machine",
+  "gate.items": "items",
+  "gate.collapse": "click to collapse",
+  "gate.expand": "click to expand",
+
+  "run.stopConfirm": "Stopping voids this run; re-measure by starting a new run. Continue?",
+  "run.pdfBusy": "Generating PDF… (about 1 minute the first time)",
+  "run.pdfFail": "PDF export failed",
+
+  "setf.dut": "DUT name",
+  "setf.temp": "Stop temperature (°C)",
+  "setf.cv": "Repeatability CV (%)",
+  "setf.rounds": "Default repeat rounds",
+  "setf.recipe": "Recipe memory floor (GiB)",
+  "setf.gatetemp": "Pre-flight temperature sampling (s)",
+  "setf.image": "Base image",
+  "setf.fiodir": "fio test directory",
+  "setf.peer": "Network peer address",
+  "setf.ctx": "Context service address",
+
+  "kind.target": "Server (this machine is the DUT)",
+  "kind.aarch64": "aarch64 server",
+  "kind.x64": "x86_64 server",
+
+  "ledger.none": "The ledger is empty.",
+  "ledger.th.time": "Time",
+  "ledger.th.kind": "Kind",
+  "ledger.th.detail": "Detail",
+
+  "dev.probing": "No device profile yet; probing this machine…",
+  "dev.fail": "Failed to load the device profile: ",
+  "dev.name": "Device name",
+  "dev.kind": "Type",
+  "dev.note": "Description",
+  "dev.notePh": "e.g. 16-core RHEL9 verify box",
+  "dev.noteHint": "Leave blank to use only the hostname in reports and comparisons",
+  "dev.dutLabel": "Label in reports",
+  "dev.dutHint": "Takes effect from the next run; past records are unchanged",
+  "dev.arch": "Arch",
+  "dev.hostname": "Hostname",
+  "dev.cores": "Core counting",
+  "dev.physical": "physical",
+  "dev.logical": "logical",
+  "dev.smtOn": " (SMT on)",
+  "dev.smtOff": " (SMT off)",
+  "dev.quota": "cgroup quota",
+  "dev.coreHint": "CPU cases (C03/C04) use logical cores for the thread count",
+  "dev.nodes": "nodes",
+  "dev.sbxQuota": "Per-sandbox quota",
+  "dev.afterTier": "after tier",
+  "dev.derived": "device-derived",
+  "dev.recipe": "Memory recipe",
+  "dev.recipeHint": "after tier, shared by G13 and recipe-type cases",
+  "dev.ladder": "Density ladder",
+  "dev.ladderHint": "after tier; cap",
+  "dev.probedAt": "Probed at",
+  "dev.paramsNote": "Thresholds that follow this configuration (only thresholds driven by physical quantities change; performance thresholds stay put)",
+  "dev.thName": "Name",
+  "dev.thDensity": "Density args",
+  "dev.thCheck": "Criteria",
+  "dev.save": "Save device",
+  "dev.reprobe": "Re-probe this machine",
+
+  "tier.fail": "Failed to load tiers: ",
+  "tier.perSandbox": "per sandbox",
+  "tier.repeatCap": "repeat cap",
+  "tier.rounds": "rounds",
+  "tier.bigobj": "Large object",
+  "tier.recipe": "Recipe",
+  "tier.strict": "Strict",
+  "tier.nominal": "Nominal: ",
+  "tier.mem": "memory",
+  "tier.disk": "disk",
+  "tier.limited": "Capped by this machine, smaller values are used: ",
+  "tier.sep": ", ",
+  "tier.switched": "Tier switched to “",
+  "tier.switched2": "”; the catalog has been refreshed for the new sizes.",
+  "tier.saveFail": "Save failed: ",
+
+  "fam.rhel": "RHEL family",
+  "fam.debian": "Debian/Ubuntu family",
+  "fam.suse": "SUSE family",
+  "fam.unknown": "unrecognised",
+  "set.pkgmgr": "package manager",
+  "set.adapt1": "A case's environment setup is rewritten from these three (apt-get ↔ dnf, package names);",
+  "set.adaptA64": "on a real aarch64 box the arch section is applied as well",
+  "set.adaptX86": "on x86 the arch section is empty",
+  "set.dutPh": "blank means hostname (device description)",
+  "set.localEnv": "This machine",
+  "set.dutNote": "When DUT name is blank, reports and comparisons use hostname (device description): the hostname comes from the DUT, the description from the device profile. A filled value wins; the old default counts as blank.",
+  "set.saved": "Saved",
+  "set.reprobed": "Environment re-detected: ",
+  "copy.btn": "Copy",
+  "copy.done": "Copied",
+
+  "unit.seconds": "s",
+  "doc.title": "sandboxbenchlab test platform",
+  "plan.default": "Quick check",
+  "ver.title": "Platform version",
+  "run.title": "Run",
+  "run.idle": "Idle",
+  "env.fail": "Environment probe failed",
+  "layer.exec": "execution",
+  "layer.value": "value",
+  "layer.quality": "quality",
+  "layer.repeat": "repeatability",
+  "layer.capacity": "capacity",
+  "mode.auto": "platform",
+  "mode.script": "script",
+  "mode.human": "human",
+
+  "case.loading": "Loading…",
+  "case.loadFail": "Load failed: ",
+  "case.driver": "Driver",
+  "case.byTier": "sized per tier",
+  "case.rounds": "Rounds",
+  "case.timeout": "Per-round timeout",
+  "case.tools": "Tools involved",
+  "case.exec": "What runs",
+  "case.cmd": "Actual command",
+  "case.baseCmd": "Baseline command in the same round",
+  "case.envs": "Environment variables used",
+  "case.what": "What was actually done",
+  "case.origScope": " (plan text scoping)",
+  "case.origNote": "Below is the plan text for the full tier; the actual scale for this tier is shown in Test tier above and in the step commands below.",
+  "case.envPrep": "Environment preparation",
+  "case.localScope": " (host-specific)",
+  "case.envPrepDiff": ": the runner executes the block below, not the plan text",
+  "case.envPrepSame": ": identical to the plan text, executed as is",
+  "case.pkgDiff": "Package name mapping: ",
+  "case.origRaw": "Plan text (Debian/Ubuntu)",
+  "case.steps": "Steps",
+  "case.stepsHuman1": "; ",
+  "case.stepsHuman2": " step(s) need human confirmation",
+  "case.stepsHalt1": "; ",
+  "case.stepsHalt2": " step(s) trigger a protective halt",
+  "case.stepsNote": "Commands are given as written; the runner records evidence step by step. Human steps pause for confirmation, then resume from that step.",
+  "case.thStep": "Step",
+  "case.thCmd": "Command",
+  "case.thChk": "Criteria / notes",
+  "case.thCond": "Condition",
+  "case.thLayer": "Layer",
+  "case.thMsg": "Message on failure",
+  "case.human": "Human",
+  "case.halt": "Halt",
+  "case.judge": "Verdict rule (how this case was decided)",
+  "case.order": "Verdict precedence: ",
+  "case.soakNote1": "Required duration: acceptance",
+  "case.soakNote2": "pre-study",
+  "case.soakNote3": "A shortened run only exercises the path; it cannot produce a verdict.",
+  "case.layersNote": "Each check belongs to one of four layers: L1 execution · L2 correctness · L3 repeatability · L4 service quality. No layer can mask a failure in another.",
+  "case.assumed": "assumed",
+  "case.noCheckA": "This case ",
+  "case.noCheckManual": "is reviewed by a human; no numeric criteria",
+  "case.noCheckEnv": "produces no criteria until the environment is complete",
+  "case.noCheckB": ".",
+  "case.rules": "Verdict discipline (applies to all cases)",
+  "case.noScriptA": "This case runs no commands",
+  "case.noScriptManual": " (manual review)",
+  "case.noScriptEnv": " (environment unavailable, placeholder)",
+  "case.noScriptB": ", so there is no script.",
+  "case.last": "Latest measurement",
+  "case.neverRun": "This case has not been run yet.",
+  "case.carried1": "Segmented timing: carried over from",
+  "case.carried2": "with",
+  "case.carried3": "cumulative elapsed; the verdict is assembled across sessions.",
+  "case.lastJudge": "Verdict rule: ",
+  "case.evLayout": "Evidence layout",
+  "case.evNote": "Evidence is sealed per run; file list and SHA256 are in the evidence index.",
+  "case.layerTag": "verdict layer",
+  "case.blocked": "Not executable on this host",
+  "case.degraded": "Host capability degraded",
+  "case.gaps": "Capability gaps: ",
+  "case.optIn": "requires explicit selection",
+  "case.longItem": "long-running"
+};
+
+/* 静态文案替换：元素上用 data-i18n 标键。第一次替换前把原文存进 data-zh，
+   之后来回切换都用它兜底，不依赖重新加载页面。 */
+function applyStaticI18n(root) {
+  var scope = root || document;
+  scope.querySelectorAll("[data-i18n]").forEach(function (e) {
+    if (!e.hasAttribute("data-zh")) e.setAttribute("data-zh", e.innerHTML);
+    e.innerHTML = T(e.getAttribute("data-i18n"), e.getAttribute("data-zh"));
+  });
+  scope.querySelectorAll("[data-i18n-ph]").forEach(function (e) {
+    if (!e.hasAttribute("data-ph-zh")) e.setAttribute("data-ph-zh", e.getAttribute("placeholder") || "");
+    e.setAttribute("placeholder", T(e.getAttribute("data-i18n-ph"), e.getAttribute("data-ph-zh")));
+  });
+  scope.querySelectorAll("[data-i18n-title]").forEach(function (e) {
+    if (!e.hasAttribute("data-title-zh")) e.setAttribute("data-title-zh", e.getAttribute("title") || "");
+    e.setAttribute("title", T(e.getAttribute("data-i18n-title"), e.getAttribute("data-title-zh")));
+  });
+  scope.querySelectorAll("[data-i18n-value]").forEach(function (e) {
+    if (!e.hasAttribute("data-value-zh")) e.setAttribute("data-value-zh", e.getAttribute("value") || "");
+    e.setAttribute("value", T(e.getAttribute("data-i18n-value"), e.getAttribute("data-value-zh")));
+  });
+  var tt = document.querySelector("title");
+  if (tt) {
+    if (!tt.hasAttribute("data-zh")) tt.setAttribute("data-zh", tt.textContent);
+    tt.textContent = T("doc.title", tt.getAttribute("data-zh"));
+  }
+  document.documentElement.lang = LANG === "en" ? "en" : "zh-CN";
+  document.querySelectorAll(".langsw button").forEach(function (b) {
+    b.classList.toggle("on", b.dataset.lang === LANG);
+  });
+}
+
+/* 取译文；没有译文就回落到传进来的中文。
+   函数名故意用大写 T：这个文件里 t 已被多处局部变量占用（事件类型、循环变量等），
+   小写会静默遮蔽，页面只显示中文而不报错，很难查。 */
+function T(key, zh) {
+  if (LANG !== "en") return zh;
+  return Object.prototype.hasOwnProperty.call(EN, key) ? EN[key] : zh;
+}
+
+/* 切语言：记进 localStorage，并把 ?lang= 写回地址栏再刷新。
+   只 reload 不够——URL 上残留的 ?lang= 会盖掉刚存下的选择。 */
+function setLang(l) {
+  if (LANG_KEYS.indexOf(l) < 0) return;
+  try { localStorage.setItem("sbl_lang", l); } catch (e) {}
+  var u = new URL(location.href);
+  u.searchParams.set("lang", l);
+  location.replace(u.toString());
+}
+</script>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="mark">S</div>sandboxbenchlab&nbsp;<span data-i18n="brand.suffix">测试平台</span><span class="ver" id="ver" data-i18n-title="ver.title" title="平台版本"></span></div>
+  <nav id="nav">
+    <a href="#cases" data-v="cases" data-i18n="nav.cases">用例库</a>
+    <a href="#runs" data-v="runs" data-i18n="nav.runs">运行</a>
+    <a href="#compare" data-v="compare" data-i18n="nav.compare">对比</a>
+    <a href="#ledger" data-v="ledger" data-i18n="nav.ledger">台账</a>
+    <a href="#settings" data-v="settings" data-i18n="nav.settings">设置</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="langsw" data-i18n-title="lang.title" title="切换语言">
+    <button data-lang="zh" onclick="setLang('zh')">中文</button>
+    <button data-lang="en" onclick="setLang('en')">EN</button>
+  </div>
+  <div class="envchip" id="envchip"><span class="dot"></span><span data-i18n="env.probing">探测环境…</span></div>
+</header>
+
+<main>
+  <!-- 用例库 -->
+  <section id="v-cases">
+    <h1 data-i18n="cases.h1">用例库</h1>
+    <p class="sub" data-i18n="cases.sub">36 条用例，10 组。表格里显示的是<b>当前档位适配后</b>的规模参数，不是方案里的原始值；判据阈值不随档位变。<br>步骤执行器与核验器均已接入：48 条门禁中 <b>12 条</b>由证据直接判、<b>23 条</b>由核验器读产物判、<b>13 条</b>待人工确认。核验缺产物或缺开测登记值时保持待核，不给结论。</p>
+    <div class="grid g5" id="stats"></div>
+    <div class="alert info" id="envnote" style="margin-top:14px"></div>
+    <div class="toolbar" style="margin-top:16px">
+      <div class="chip on" data-f="all" data-i18n="chip.all">全部</div>
+      <div class="chip" data-f="universal" data-i18n="chip.universal">通用集</div>
+      <div class="chip" data-f="READY" data-i18n="chip.ready">可执行</div>
+      <div class="chip" data-f="DEGRADED" data-i18n="chip.degraded">降级</div>
+      <div class="chip" data-f="BLOCKED" data-i18n="chip.blocked">本机跑不了</div>
+      <select id="fgroup"><option value="" data-i18n="filter.allGroups">全部组</option></select>
+      <input type="text" id="fsearch" data-i18n-ph="filter.searchPh" placeholder="搜编号或名称" style="width:180px">
+      <div class="spacer"></div>
+      <button class="btn" id="btnPreset" data-i18n="btn.preset">装入推荐计划</button>
+      <button class="btn" id="btnClear" data-i18n="btn.clearSel">清空选择</button>
+      <button class="btn" id="btnExportXls" data-i18n-title="tip.export" title="导出用例清单（有勾选导勾选的，否则导当前筛选）" data-i18n="btn.exportXls">导出 Excel</button>
+      <button class="btn" id="btnExportDoc" data-i18n-title="tip.export" title="导出用例清单（有勾选导勾选的，否则导当前筛选）" data-i18n="btn.exportDoc">导出 Word</button>
+    </div>
+    <div class="tbl">
+    <table class="t-cases">
+      <thead><tr><th style="width:40px"><input type="checkbox" id="chkAll" data-i18n-title="col.checkAll" title="全选当前列表（跑不了的用例不可选）"></th><th style="width:82px" data-i18n="col.id">编号</th><th data-i18n="col.case">用例</th><th style="width:56px" data-i18n="col.group">组</th><th style="width:50px" data-i18n="col.prio">优先级</th><th style="width:98px" data-i18n="col.fitness">本机可执行性</th><th data-i18n="col.note">说明 / 阻断原因</th><th style="width:158px" data-i18n="col.fit">档位适配</th><th style="width:42px" data-i18n="col.repeat">重复</th><th style="width:66px"></th></tr></thead>
+      <tbody id="caseBody"></tbody>
+    </table>
+    </div>
+  </section>
+
+  <!-- 运行列表 -->
+  <section id="v-runs" class="hidden">
+    <h1 data-i18n="runs.h1">运行</h1>
+    <p class="sub" data-i18n="runs.sub">一次 Run = 一次可审计的测量。停载后不续跑，补测请新建 Run。</p>
+    <div id="runList"></div>
+  </section>
+
+  <!-- 运行详情 -->
+  <section id="v-run" class="hidden">
+    <div class="toolbar">
+      <button class="btn" onclick="location.hash='#runs'" data-i18n="run.backList">← 返回列表</button>
+      <div class="spacer"></div>
+      <button class="btn danger" id="btnStop" data-i18n="run.stop">停止本轮</button>
+      <button class="btn" id="btnReport" data-i18n="run.openReport">打开报告</button>
+      <button class="btn" id="btnRecord" data-i18n="run.record">测试记录</button>
+      <button class="btn" id="btnRecordWord" data-i18n="run.recordWord">Word 版</button>
+      <button class="btn" id="btnRecordPdf" data-i18n="run.recordPdf">PDF 版</button>
+      <button class="btn" id="btnRecordPkg" data-i18n="run.pkg">附件包</button>
+      <button class="btn" id="btnEvidence" data-i18n="run.evidence">证据索引</button>
+    </div>
+    <div id="pauseBox" class="card hidden"></div>
+    <div id="retryBox" class="card hidden"></div>
+    <h1 id="runTitle" data-i18n="run.title">运行</h1>
+    <p class="sub" id="runMeta"></p>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink3)">
+        <span id="runPhase" data-i18n="run.idle">等待中</span><span id="runPct">0%</span>
+      </div>
+      <div class="bar" style="margin:8px 0 14px"><i id="runBar"></i></div>
+      <div class="gbar">
+        <div class="gl"><b data-i18n="gate.title">环境体检</b><span class="hint" data-i18n="gate.hint">20 项，每轮开跑前执行一次；完整档严格阻断，验证/自定义档只披露不阻断</span></div>
+        <div class="gsum" id="gateSum"></div>
+      </div>
+      <div class="gates" id="gateGrid"></div>
+      <div class="gna hidden" id="gateNaWrap">
+        <button class="nalink" id="btnNa"></button>
+        <div class="gates hidden" id="gateNaGrid"></div>
+      </div>
+      <div class="gdet hidden" id="gateDet"></div>
+      <div class="grid g2" style="margin-top:14px">
+        <div>
+          <h2 style="margin-top:0" id="caseProgTitle" data-i18n="prog.title">用例进度</h2>
+          <div class="tbl"><table><thead><tr><th data-i18n="col.case">用例</th><th data-i18n="col.env">环境</th><th data-i18n="col.verdict">判定</th><th data-i18n="col.cost">耗时</th><th data-i18n="col.reason">理由</th></tr></thead><tbody id="caseProg"></tbody></table></div>
+        </div>
+        <div>
+          <h2 style="margin-top:0" data-i18n="log.title">实时日志</h2>
+          <div class="log" id="logBox"></div>
+        </div>
+      </div>
+    </div>
+    <div id="runDetail"></div>
+  </section>
+
+  <!-- 对比 -->
+  <section id="v-compare" class="hidden">
+    <h1 data-i18n="compare.h1">对比</h1>
+    <p class="sub" data-i18n="compare.sub">把两轮或多轮结果并排看。判定用的是同一套阈值，可以横比；数值受档位与机器规格影响，只作参考。</p>
+
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card">
+        <h2 style="margin-top:0" data-i18n="compare.fromRuns">从本平台的运行里选</h2>
+        <p class="sub" style="margin-bottom:12px" data-i18n="compare.fromRunsSub">同一台机器不同时间的两轮，或同一轮里的不同档位，都可以比。</p>
+        <button class="btn" id="btnPickRuns" data-i18n="compare.pickBtn">选择运行…</button>
+        <span class="sub" style="margin-left:10px" data-i18n="compare.pickHint">也可以在「运行」列表里逐行点「加入对比」</span>
+      </div>
+      <div class="card">
+        <h2 style="margin-top:0" data-i18n="compare.upload">上传其它机器的附件包</h2>
+        <p class="sub" style="margin-bottom:12px" data-i18n="compare.uploadSub">
+          别的设备在它自己的平台上跑完，把附件包（.zip）拿过来即可。
+          对比只读包里的 00-run.json 与各用例的 metrics.json，不上传、不执行任何东西。
+        </p>
+        <div id="dropZone" class="drop">
+          <div data-i18n="compare.drop">把附件包拖到这里</div>
+          <div class="sub" style="margin:6px 0 0"><span data-i18n="compare.or">或</span>
+            <label class="linkbtn"><span data-i18n="compare.chooseFile">选择文件</span><input type="file" id="filePkg" accept=".zip" multiple hidden></label>
+            <span data-i18n="compare.multi">　可一次选多个</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2><span data-i18n="compare.pending">待对比</span> <span class="pill" id="cmpCount">0</span></h2>
+    <div id="cmpQueue"></div>
+    <div class="toolbar" style="margin-top:10px">
+      <button class="btn primary" id="btnStartCompare" data-i18n="compare.start">开始对比</button>
+      <button class="btn" id="btnClearCmp" data-i18n="compare.clear">清空</button>
+      <span class="sub" id="cmpHint"></span>
+    </div>
+
+    <h2 data-i18n="compare.history">历史对比</h2>
+    <div id="cmpHistory"></div>
+  </section>
+
+  <!-- 对比结果 -->
+  <section id="v-cmp" class="hidden">
+    <div class="toolbar">
+      <button class="btn" onclick="location.hash='#compare'" data-i18n="compare.back">← 返回对比</button>
+      <div class="spacer"></div>
+      <button class="btn" id="btnCmpReport" data-i18n="compare.openReport">打开对比报告</button>
+      <button class="btn" id="btnCmpDownload" data-i18n="compare.download">下载报告</button>
+    </div>
+    <h1 id="cmpTitle" data-i18n="cmp.title">对比</h1>
+    <p class="sub" id="cmpMeta"></p>
+    <div id="cmpBody"></div>
+  </section>
+
+  <!-- 台账 -->
+  <section id="v-ledger" class="hidden">
+    <h1 data-i18n="ledger.h1">台账</h1>
+    <p class="sub" data-i18n="ledger.sub">停载、失败、阻断的原始记录。这些条目不会被后续 Run 覆盖。</p>
+    <div id="ledgerBox"></div>
+  </section>
+
+  <!-- 设置 -->
+  <section id="v-settings" class="hidden">
+    <h1 data-i18n="settings.h1">设置</h1>
+    <p class="sub" data-i18n="settings.sub">阈值改动会记入审计；改动后重新探测环境生效。</p>
+    <div class="card" style="max-width:860px">
+      <h2 style="margin-top:0" data-i18n="set.device">测试设备</h2>
+      <p class="sub" style="margin:2px 0 14px" data-i18n="set.deviceSub">
+        记录本机配置。用例的实际规模 = <b>本机能力 ∩ 下方档位上限</b>，两头都不突破；
+        下面标「档位后生效值」的几行，就是本轮真正会用到的数。平台不做多机管理：拷到哪台机器上跑就测哪台。
+      </p>
+      <div id="devBox"><div class="empty" data-i18n="set.loading">读取中…</div></div>
+    </div>
+    <div class="card" style="max-width:860px;margin-top:14px">
+      <h2 style="margin-top:0" data-i18n="set.tier">测试档位</h2>
+      <p class="sub" style="margin:2px 0 14px" data-i18n="set.tierSub">
+        档位决定「这套机器上跑多大」。换档只改规模（密度档数、池化取样次数、长测时长、重复轮数），
+        <b>不改性能判据</b>——保持率 90%、p99 上限这类阈值不随档位动，否则不同档位的分数不能横向比。
+        档位是标称要求，不是闸门：本机不满足时只在下面提示差距，不影响能不能跑。
+      </p>
+      <div class="tiers" id="tierBox"><div class="empty" data-i18n="set.loading">读取中…</div></div>
+      <div id="tierForm">
+        <div style="font-size:12.5px;color:var(--ink2);margin:12px 0 8px">
+          <span data-i18n="set.custom">自定义规模（只影响规模类参数；判据阈值不在此调整）</span>
+        </div>
+        <div class="kv" id="tierFields"></div>
+        <div class="btns" style="margin-top:12px">
+          <button class="btn" id="btnTierReset" data-i18n="btn.tierReset">恢复为验证档取值</button>
+        </div>
+      </div>
+      <div class="btns" style="margin-top:14px">
+        <button class="btn primary" id="btnTierSave" data-i18n="btn.tierSave">保存档位</button>
+        <span style="font-size:11.5px;color:var(--ink3);margin-left:8px" data-i18n="set.tierHint">
+          保存后用例库会按新档位重新展示规模；已完成的 Run 不受影响。
+        </span>
+      </div>
+    </div>
+    <div class="card" style="max-width:860px;margin-top:14px">
+      <div class="kv" id="setForm"></div>
+      <div class="btns" style="margin-top:16px">
+        <button class="btn primary" id="btnSaveSet" data-i18n="btn.save">保存</button>
+        <button class="btn" id="btnReprobe" data-i18n="btn.reprobe">重新探测环境</button>
+      </div>
+    </div>
+    <div class="card" style="max-width:860px;margin-top:14px">
+      <h2 style="margin-top:0" data-i18n="set.deploy">部署与迁移</h2>
+      <ul class="tight">
+        <li data-i18n="set.li1">本平台零外部依赖（Python 3.9+ 标准库 + SQLite），可整目录拷到 目标服务器直接运行。</li>
+        <li><span data-i18n="set.li2">启动：<span class="mono">python3 platform/server.py --port 8000</span></span></li>
+        <li data-i18n="set.li3">更换机器后点「重新探测环境」，跑不了的用例会自动重新判定是否可跑。</li>
+        <li data-i18n="set.li4">证据目录：<span class="mono">evidence/r-YYYYmmdd-HHMMSS/</span>，含 00-pre / 10-gate / 20-run / 30-audit / 90-report。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<div id="selbar" class="hidden">
+  <span><span data-i18n="sel.selected">已选</span> <b id="selCount">0</b> <span data-i18n="sel.unit">条</span></span>
+  <span style="color:var(--line)">|</span>
+  <input type="text" id="planName" data-i18n-value="plan.default" value="快速验证" style="width:140px">
+  <label style="display:flex;align-items:center;gap:6px;color:var(--ink2)"><input type="checkbox" id="optLong"> <span data-i18n="sel.long">含长测项</span></label>
+  <button class="btn primary" id="btnStart" data-i18n="btn.start">建计划并启动</button>
+</div>
+
+<div id="drawer">
+  <div class="mask" data-close="1"></div>
+  <div class="panel">
+    <div class="dhead">
+      <div style="flex:1" id="dTitle"></div>
+      <button class="btn mini" data-close="1" data-i18n="drawer.close">关闭</button>
+    </div>
+    <div class="dbody" id="dBody"></div>
+  </div>
+</div>
+
+<script>
+const S={cat:null,env:null,sel:new Set(),run:null,es:null,f:"all",g:"",q:"",
+  cmp:[]};   // 待对比队列，落 localStorage，跨页跳转不丢
+const $=s=>document.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+const esc=s=>(s==null?"":String(s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// 核数简写：物理核与逻辑核都给出。8 核 16 线程写成 8C/16T，
+// 两者相等时写 16C 并标注 SMT 状态——避免「16 核」在不同机器上指的不是一回事。
+function cpuBrief(env){
+  env=env||{};
+  const l=Number(env.cpus_logical||env.cpus||0), p=Number(env.cpus_physical||l);
+  if(!l) return "-";
+  if(p&&p!==l) return p+"C/"+l+"T";
+  return p+"C"+(env.cpus_smt===false?"·SMT关":"");
+}
+
+async function api(path,opt){const r=await fetch(path,opt);if(!r.ok){let m="";try{m=(await r.json()).error}catch(e){}throw new Error(m||r.status)}return r.json()}
+
+function route(){
+  const v=(location.hash||"#cases").slice(1);
+  // compare/<id> 是单次对比的结果页，导航上仍高亮「对比」
+  const view=(v.startsWith("run/"))?"run":(v.startsWith("compare/")?"cmp":v);
+  document.querySelectorAll("main>section").forEach(s=>s.classList.add("hidden"));
+  const target=$("#v-"+view); if(target)target.classList.remove("hidden");
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",
+    a.dataset.v===view||(view==="cmp"&&a.dataset.v==="compare")));
+  if(view==="cases")loadCatalog();
+  if(view==="runs")loadRuns();
+  if(view==="compare")loadCompare();
+  if(view==="cmp")loadCompareView(v.split("/")[1]);
+  if(view==="ledger")loadLedger();
+  if(view==="settings")loadSettings();
+  if(view==="run")openRun(v.split("/")[1]);
+  $("#selbar").classList.toggle("hidden",!(S.sel.size&&result_view_ok(view)));
+  // 结果页与对比页自己就是队列的展开形态，浮窗再挂着只会挡住内容
+  if(view==="cmp"||view==="compare"){const b=$("#cmpBar");if(b)b.classList.remove("on")}
+}
+function result_view_ok(view){return view==="cases"||view==="run"||false}
+
+async function loadEnv(){
+  try{
+    const env=await api("/api/env");
+    S.env=env;
+    const sim=env.sim;
+    $("#envchip").innerHTML=`<span class="dot ${sim?'warn':''}"></span>
+      <span>${esc(env.arch)} · ${esc(env.os||"")} · ${cpuBrief(env)}/${env.mem_total_gib}G</span>
+      <span class="${sim?'b LIMITED':'b READY'}">${sim?'非目标机环境':'目标机'}</span>`;
+  }catch(e){$("#envchip").innerHTML='<span class="dot warn"></span><span>'+T("env.fail","环境探测失败")+'</span>'}
+}
+
+function fmtDur(s){
+  s=Number(s)||0;
+  if(s>=86400)return (s/86400).toFixed(s%86400?1:0)+" 天";
+  if(s>=3600)return (s/3600).toFixed(s%3600?1:0)+" 小时";
+  if(s>=60)return Math.round(s/60)+" 分钟";
+  return s+" 秒";
+}
+
+async function loadCatalog(){
+  if(!S.cat){S.cat=await api("/api/catalog")}
+  const d=S.cat;
+  const c=d.counts;
+  const isV3=String(d.schema||"").includes("/v3");
+  const longN=(d.cases||[]).filter(x=>x.long).length;
+  const GU=T("unit.groups","组");
+  $("#stats").innerHTML=[
+    [T("stat.total","用例总数"),d.count,(isV3?d.groups.length+" "+GU:d.groups.length+" "+GU+" / A–"+d.groups[d.groups.length-1].id)],
+    isV3?[T("stat.long","长时段"),longN,T("stat.long.note","原文 ≥24 小时，需整天窗口")]
+        :[T("stat.universal","通用集"),d.universal_count,T("stat.universal.note","设备无关，换机器照样能跑")],
+    [T("stat.ready","可直接真跑"),c.READY,T("stat.ready.note","本机能力齐全")],
+    [T("stat.degraded","降级可跑"),c.DEGRADED,T("stat.degraded.note","能跑，结论限本环境")],
+    [T("stat.blocked","本机跑不了"),c.BLOCKED,T("stat.blocked.note","写明缺什么；搁置项写明为什么不跑")],
+  ].map(([l,v,n])=>`<div class="stat"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
+  // v3 没有「通用集」这个标记（36 项都绑在具体设备能力上），筛选按钮跟着隐藏，
+  // 留着一个点了永远出 0 条的按钮比没有更糟。
+  document.querySelectorAll('.chip[data-f="universal"]').forEach(e=>{e.style.display=isV3?"none":""});
+  const env=S.env||{};
+  const t=d.tier||{}, sc=t.scale||{};
+  const fit=(t.fit||{});
+  // 语言栈按「镜像里有没有」显示：B09 在容器内编译运行，宿主装没装不影响结论
+  const sb=env.sandbox_tools||{};
+  const chain=[["python3","Python"],["node","Node"],["java","Java"],["gcc","GCC"]]
+    .map(([k,l])=>{
+      if(sb[k]===undefined)return `${l} ?`;
+      let ok=sb[k];
+      if(k==="java"&&ok&&sb.javac===false)return `<span style="color:var(--warn)">${l}${T("chain.noJavac","（缺 javac）")}</span>`;
+      return `${l} ${ok?"✓":"✗"}`;
+    }).join("　");
+  const chainBad=Object.keys(sb).some(k=>sb[k]===false);
+  const YES=T("word.yes","是"), NO=T("word.no","否"), HAS=T("word.has","有"), NONE=T("word.none","无");
+  $("#envnote").innerHTML=
+    `${T("envnote.tier","档位")} <b>${esc(t.name||"-")}</b>${t.strict?T("envnote.strict","（严格：体检项可阻断）"):T("envnote.loose","（通用：体检项只披露，不阻断）")}
+     　${T("envnote.sandbox","单沙箱")} <b>${sc.sb_cpus||"-"} ${T("unit.cores","核")} / ${sc.sb_mem_gib||"-"} GiB</b>
+     　${T("envnote.density","密度")} <b>${sc.density_cap||"-"} ${T("unit.levels","档")}</b>（${(sc.ladder||[]).join("/")||"-"}）
+     　${T("envnote.pool","池化")} <b>${sc.pool_n||"-"} ${T("unit.times","次")}</b>　${T("envnote.soak","长测")} <b>${fmtDur(sc.soak_s)}</b>
+     　<b style="color:${fit.ok?"var(--brand)":"var(--warn)"}">${fit.ok?T("envnote.fitOk","本机满足本档要求"):T("envnote.fitNo","本机未达本档标称：可能由设备侧限制规模")}</b>
+     <div style="margin-top:6px;color:var(--ink3)">
+     ${T("envnote.env","环境：")}${esc(env.env_class||"-")}　${T("envnote.arch","架构")} ${esc(env.arch||"-")}　${T("envnote.runtime","运行时")} ${env.runtime?esc(env.runtime.version):T("envnote.none","无")}　
+     ${T("envnote.image","镜像")} ${esc(env.image||T("envnote.notset","未配置"))}　cgroup v2=${(env.cgroup||{}).v2?YES:NO}　/dev/kvm=${env.kvm?HAS:NONE}　${T("envnote.thermal","温区")} ${(env.thermal||[]).length}${T("unit.zones"," 个")}
+     <div style="margin-top:3px">${T("envnote.chain","镜像工具链")} ${chain}${chainBad?"　<span style=\"color:var(--warn)\">"+T("envnote.chainFix","缺的在镜像里补：dnf install nodejs java-17-openjdk-devel，或在设置页重建镜像")+"</span>":""}</div>
+     ${env.sim?"　<span style=\"color:var(--warn)\">"+T("envnote.sim","本机非目标机，数值只验证流程")+"</span>":""}
+     </div>`;
+  if(!$("#fgroup").options.length||$("#fgroup").options.length===1){
+    d.groups.forEach(g=>{const o=el("option");o.value=g.id;
+      // 分组名是 catalog 里的中文原文，语言切换不影响它；编号在任何语言下都能读，
+      // 所以英文界面只显示「编号 · 条数」，不硬译一个可能失真的组名。
+      o.textContent=g.id+" · "+(LANG==="en"?"":g.name+" ")+"("+g.count+")";
+      $("#fgroup").appendChild(o)});
+  }
+  renderCases();
+}
+
+function filteredCases(){
+  // 表格与导出共用同一套筛选：导出的就是眼前这一屏，不另算一遍
+  if(!S.cat)return [];
+  return S.cat.cases.filter(c=>{
+    if(S.f==="universal"){if(!c.universal)return false}
+    else if(S.f!=="all"&&c.readiness!==S.f)return false;
+    if(S.g&&c.group!==S.g)return false;
+    if(S.q){const q=S.q.toLowerCase();if(!(c.id.toLowerCase().includes(q)||c.name.toLowerCase().includes(q)))return false}
+    return true;
+  });
+}
+
+function syncSelHead(rows){
+  const h=$("#chkAll");if(!h)return;
+  const ok=rows.filter(c=>c.readiness!=="BLOCKED");   // 跑不了的用例勾不上，全选也不该算它们
+  const on=ok.filter(c=>S.sel.has(c.id)).length;
+  h.disabled=!ok.length;
+  h.checked=ok.length>0&&on===ok.length;
+  h.indeterminate=on>0&&on<ok.length;
+}
+
+function renderCases(){
+  const body=$("#caseBody");body.innerHTML="";
+  const rows=filteredCases();
+  if(!rows.length){body.appendChild(el("tr",null,'<td colspan="10" class="empty">'+T("cases.none","没有匹配的用例")+'</td>'));syncSelHead(rows);return}
+  rows.forEach(c=>{
+    const tr=el("tr","case-row");
+    const dis=c.readiness==="BLOCKED"?"disabled":"";
+    // v3 的 36 项没有「通用集/专用」这个划分（v2 才有），字段缺失时不能一律标「专用」，
+    // 那样 36 行会全挂一个并不存在的属性。
+    const uniTag="";
+    const adapt=c.adapt||T("cases.adaptDefault","按原值");
+    tr.innerHTML=`<td><input type="checkbox" ${S.sel.has(c.id)?"checked":""} ${dis}></td>
+      <td class="mono">${c.id}</td>
+      <td><b>${esc(c.name)}</b>${uniTag}<div class="sub" style="margin:2px 0 0">${esc(c.note||"")}</div></td>
+      <td>${c.group}</td><td>${c.priority}</td><td><span class="b ${c.readiness}">${c.shelved?T("cases.shelved","搁置"):c.readiness}</span></td>
+      <td style="font-size:12px;color:var(--ink2)">${esc(c.reason||c.universal_note||"")}</td>
+      <td class="mono" title="${esc(adapt)}" style="font-size:11px;line-height:1.5;color:${c.adapt?"var(--warn)":"var(--ink3)"};white-space:normal;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">${esc(adapt)}</td>
+      <td class="mono">${c.default_repeats==null?1:c.default_repeats}</td>
+      <td><button class="btn mini" data-case="${c.id}">${T("cases.detail","详情")}</button></td>`;
+    const cb=tr.querySelector("input");
+    if(cb){cb.onchange=()=>{cb.checked?S.sel.add(c.id):S.sel.delete(c.id);syncBar();syncSelHead(rows)}}
+    body.appendChild(tr);
+  });
+  syncSelHead(rows);
+  syncBar();
+}
+
+function syncBar(){
+  $("#selCount").textContent=S.sel.size;
+  const v=(location.hash||"#cases").slice(1);
+  $("#selbar").classList.toggle("hidden",!(S.sel.size&&(v==="cases"||v==="runs")));
+  $("#btnStart").disabled=S.sel.size===0;
+}
+
+document.addEventListener("click",e=>{
+  const chip=e.target.closest(".chip[data-f]");
+  if(chip){document.querySelectorAll(".chip[data-f]").forEach(c=>c.classList.toggle("on",c===chip));S.f=chip.dataset.f;renderCases()}
+});
+$("#fgroup").onchange=e=>{S.g=e.target.value;renderCases()};
+$("#fsearch").oninput=e=>{S.q=e.target.value.trim();renderCases()};
+$("#btnClear").onclick=()=>{S.sel.clear();renderCases()};
+$("#chkAll").onchange=e=>{
+  // 全选只作用于当前筛选出来的行；清空也只清这些，避免把别处的勾选一起抹掉
+  const rows=filteredCases().filter(c=>c.readiness!=="BLOCKED");
+  rows.forEach(c=>e.target.checked?S.sel.add(c.id):S.sel.delete(c.id));
+  renderCases();
+};
+$("#btnPreset").onclick=()=>{
+  S.sel.clear();
+  // 推荐计划 = 通用集 ∩ 本机可跑 ∩ A/B/C/E 组 ∩ 非 P2 ∩ 非长测
+  // 口径固定成「换到别的机器上也能跑通的那批」，横向对比时两边选的是同一批用例。
+  const isV3=String((S.cat||{}).schema||"").includes("/v3");
+  S.cat.cases.forEach(c=>{
+    if(c.readiness==="BLOCKED")return;
+    if(isV3){
+      // v3 没有「通用集」标记，推荐口径退回「本机能跑的那批」：非 P2、非长时段。
+      // 目的与 v2 一致——横向对比时两边选的是同一批用例，而不是各自挑顺手的。
+      if(c.priority!=="P2"&&!c.long) S.sel.add(c.id);
+      return;
+    }
+    if(!c.universal)return;
+    if(["A","B","C","E"].includes(c.group)&&c.priority!=="P2"&&!(c.params||{}).long) S.sel.add(c.id);
+  });
+  renderCases();
+};
+$("#btnStart").onclick=async()=>{
+  const ids=[...S.sel];
+  if(!ids.length)return;
+  const name=$("#planName").value||"快速验证";
+  try{
+    // 先看这一轮到底要干什么：多少步、几次要人、卡在哪。
+    // 直接开跑再让人从日志里发现「有 3 处要确认」已经晚了——那时候机器已经在等。
+    const pv=await api("/api/plans/preview",{method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({case_ids:ids,with_text:true})});
+    openPlanPreview(pv,ids,name,$("#optLong").checked);
+  }catch(e){alert(T("pv.fail","预览失败：")+e.message)}
+};
+
+function closePlanPreview(){
+  const b=$("#planPreview"); if(b)b.remove();
+}
+
+function openPlanPreview(pv,ids,name,optIn){
+  closePlanPreview();
+  const s=pv.summary||{};
+  const gaps=[];
+  (s.blocked||[]).forEach(x=>gaps.push(`<li><b class="mono">${x.id}</b> ${T("pv.blockedSuffix","本机跑不了：")}${esc(x.why)}</li>`));
+  (s.pending_matrix||[]).forEach(x=>gaps.push(`<li><b class="mono">${x.id}</b> ${T("pv.pendingCfg1","配置清单未确认（")}${x.count}${T("pv.pendingCfg2"," 项，已导入 ")}${x.loaded}${T("pv.pendingCfg3","）")}</li>`));
+  (s.pending_baseline||[]).forEach(x=>gaps.push(`<li><b class="mono">${x.id}</b> ${esc(x.note)}</li>`));
+
+  const hs=(s.human_list||[]).slice(0,8);
+  const cell=(v,lab)=>`<div style="flex:1;text-align:center;padding:10px 14px;border-left:1px solid var(--line)">
+    <div style="font-size:22px;font-weight:650;line-height:1.3">${v}</div>
+    <div class="sub" style="margin:0">${lab}</div></div>`;
+
+  const box=el("div","modal","");box.id="planPreview";
+  box.innerHTML=`<div class="mask" onclick="closePlanPreview()"></div>
+    <div class="box" style="width:min(780px,94vw)">
+      <div class="hd"><div class="t">${T("pv.title","开跑前确认：")}${esc(name)}</div>
+        <div class="spacer"></div><button class="btn mini" onclick="closePlanPreview()">${T("pv.close","关闭")}</button></div>
+      <div class="bd" style="padding:12px 18px">
+        <div style="display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden">
+          ${cell(s.cases||0,T("pv.cases","条用例"))}${cell(s.steps||0,T("pv.steps","步命令"))}
+          ${cell(s.human_steps||0,T("pv.human","处需人确认"))}${cell(s.halt_points||0,T("pv.halt","处保护性停止"))}
+        </div>
+        <p class="sub" style="margin:10px 0 0">${T("pv.note","步数与人工点按用例原文统计，不是估算；执行顺序与实跑一致。")}</p>
+        ${gaps.length?`<div style="margin-top:12px"><b>${T("pv.gaps","开测前要处理")}</b>
+          <ul style="margin:6px 0 0 18px;font-size:12.5px;line-height:1.8">${gaps.join("")}</ul>
+          <p class="sub" style="margin:6px 0 0">${T("pv.gapsNote","清单未确认的项会照常跑，但结论不给通过；本机跑不了的项记 BLOCKED。")}</p></div>`
+          :`<p class="sub" style="margin-top:12px;color:var(--brand)">${T("pv.noGaps","没有待处理的缺口。")}</p>`}
+        ${hs.length?`<div style="margin-top:12px"><b>${T("pv.humanTitle1","需要人到的 ")}${s.human_steps}${T("pv.humanTitle2"," 处")}</b>
+          <table class="tbl" style="margin-top:6px"><thead><tr><th style="width:52px">${T("pv.seq","序号")}</th><th style="width:80px">${T("pv.case","用例")}</th><th>${T("pv.act","动作")}</th></tr></thead><tbody>
+          ${hs.map(h=>`<tr><td class="mono">${h.seq}</td><td class="mono">${esc(h.case)}</td><td>${esc(h.act)}</td></tr>`).join("")}
+          </tbody></table>
+          ${s.human_steps>hs.length?`<p class="sub">${T("pv.more1","还有 ")}${s.human_steps-hs.length}${T("pv.more2"," 处，运行时逐条提示。")}</p>`:""}</div>`:""}
+        ${(s.long_hint||[]).length?`<div style="margin-top:12px"><b>${T("pv.longTitle","长时段用例")}</b>
+          <p class="sub" style="margin:4px 0 0">${s.long_hint.map(x=>`${esc(x.id)}（${esc(x.text)}）`).join("；")}${T("pv.longNote","——需单独留窗口，不要和别的测试混跑。")}</p></div>`:""}
+      </div>
+      <div class="ft"><button class="btn" onclick="closePlanPreview()">${T("pv.back","返回修改")}</button>
+        <button class="btn primary" id="pvGo">${T("pv.go","确认并启动")}</button></div>
+    </div>`;
+  document.body.appendChild(box);
+  box.classList.add("on");
+  $("#pvGo").onclick=()=>startRun(ids,name,optIn);
+}
+
+async function startRun(ids,name,optIn){
+  const btn=$("#pvGo"); if(btn){btn.disabled=true;btn.textContent=T("run.starting","启动中…")}
+  try{
+    const plan=await api("/api/plans",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name:name,case_ids:ids})});
+    const run=await api("/api/runs",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({plan_id:plan.id,opt_in:optIn})});
+    closePlanPreview();
+    location.hash="#run/"+run.id;
+  }catch(e){
+    alert(T("run.fail","启动失败：")+e.message);
+    if(btn){btn.disabled=false;btn.textContent=T("pv.go","确认并启动")}
+  }
+}
+
+async function exportCases(fmt){
+  // 有勾选就导勾选的，没勾选导当前筛选的一屏。两种都按用例库顺序出，
+  // 与服务端用同一套编号，导出的清单能和测试记录逐条对上。
+  if(!S.cat){alert(T("exp.notLoaded","用例库还没加载完，稍后再试"));return}
+  const picked=[...S.sel].filter(id=>S.cat.cases.some(c=>c.id===id));
+  const ids=picked.length?picked:filteredCases().map(c=>c.id);
+  if(!ids.length){alert(T("exp.none","当前没有可导出的用例"));return}
+  const all=ids.length===S.cat.count;
+  const url="/api/cases/export."+fmt+(all?"":"?ids="+encodeURIComponent(ids.join(",")));
+  const b=fmt==="xlsx"?$("#btnExportXls"):$("#btnExportDoc");
+  const old=b.textContent;
+  b.disabled=true;b.textContent=T("exp.generating","生成中…");
+  try{
+    const r=await fetch(url);
+    if(!r.ok){let m="";try{m=(await r.json()).error}catch(e){}throw new Error(m||r.status)}
+    const blob=await r.blob();
+    const cd=r.headers.get("Content-Disposition")||"";
+    const mm=/filename\*=UTF-8''([^;]+)/i.exec(cd);
+    const name=mm?decodeURIComponent(mm[1]):(T("exp.filename","测试用例")+"."+fmt);
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download=name;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  }catch(e){alert(T("exp.fail","导出失败：")+e.message)}
+  b.disabled=false;b.textContent=old;
+}
+$("#btnExportXls").onclick=()=>exportCases("xlsx");
+$("#btnExportDoc").onclick=()=>exportCases("docx");
+
+async function loadRuns(){
+  const runs=await api("/api/runs");
+  S.runs=runs;
+  const box=$("#runList");
+  if(!runs.length){box.innerHTML='<div class="empty">'+T("runs.none","还没有 Run。去用例库选几条跑一轮。")+'</div>';return}
+  const badge=c=>["PASS","LIMITED","FAIL","BLOCKED","NOT_RUN"]
+    .filter(k=>k!=="NOT_RUN"||c[k])
+    .map(k=>`<span class="b ${k}">${VL[k]||k} ${c[k]||0}</span>`).join("");
+  box.innerHTML=`<div class="tbl"><table class="t-runs"><thead><tr>
+      <th style="width:18%">Run</th><th style="width:8%">${T("runs.th.state","状态")}</th><th style="width:9%">${T("runs.th.env","环境")}</th><th style="width:24%">${T("runs.th.result","结果")}</th>
+      <th style="width:15%">${T("runs.th.start","开始")}</th><th style="width:15%">${T("runs.th.end","结束")}</th><th style="width:11%">${T("runs.th.cmp","对比")}</th></tr></thead><tbody>
+    ${runs.map(r=>{
+      const c=(r.summary||{}).counts||r.counts||{};
+      const fin=["done","aborted"].includes(r.state);
+      const inq=S.cmp.some(x=>x.kind==="run"&&x.id===r.id);
+      return `<tr class="case-row" onclick="location.hash='#run/${r.id}'">
+        <td class="mono">${r.id}</td><td><span class="b run-state ${r.state==="paused"?"paused":""}">${esc(r.state==="paused"?T("state.paused","等确认"):r.state)}</span></td>
+        <td class="mono">${esc((r.summary||{}).env_class||"-")}</td>
+        <td>${fin?`<div class="bgroup">${badge(c)}</div>`:r.state==="paused"
+          ?`<span class="b paused">${T("state.awaitHuman","等人工确认")}</span>`:'<span class="pill">${T("state.running","进行中")}</span>'}</td>
+        <td class="mono">${esc(r.started_at||"-")}</td><td class="mono">${esc(r.finished_at||"-")}</td>
+        <td>${fin?`<button class="btn mini${inq?" cmp-on":""}" onclick="event.stopPropagation();cmpAddRun('${r.id}')">${inq?T("runs.added","已加入"):T("runs.addCmp","加入对比")}</button>`:'<span class="sub">-</span>'}</td></tr>`
+    }).join("")}</tbody></table></div>`;
+}
+
+/* ── 对比：队列、上传、结果渲染 ───────────────────────── */
+
+/* 六状态的显示名。顶层常量里直接取译文是安全的：切语言是整页重载，
+   不会出现「常量已定型、切了语言还不更新」的问题。 */
+const VL={PASS:T("vl.PASS","通过"),LIMITED:T("vl.LIMITED","受限"),FAIL:T("vl.FAIL","失败"),
+  BLOCKED:T("vl.BLOCKED","阻断"),NOT_RUN:T("vl.NOT_RUN","未跑"),NA:T("vl.NA","不适用")};
+
+function cmpLoad(){try{S.cmp=JSON.parse(localStorage.getItem("sandboxbenchlab.cmp")||"[]")||[]}catch(e){S.cmp=[]}}
+function cmpSave(){
+  try{localStorage.setItem("sandboxbenchlab.cmp",JSON.stringify(S.cmp))}catch(e){}
+  cmpRenderBar();cmpRenderQueue();
+  // 列表里的按钮要跟着变「已加入」，否则加完还显示「加入对比」，会让人以为没生效
+  if((location.hash||"").slice(1)==="runs"){try{loadRuns()}catch(e){}}
+}
+function cmpClear(){S.cmp=[];cmpSave()}
+function cmpRemove(key){S.cmp=S.cmp.filter(x=>x.key!==key);cmpSave()}
+function cmpAdd(it){
+  if(S.cmp.some(x=>x.key===it.key)){cmpRenderBar();return}
+  if(S.cmp.length>=8){alert(T("cmp.limit","一次最多对比 8 份，列一多就看不清了。"));return}
+  S.cmp.push(it);cmpSave();
+}
+function cmpAddRun(id){
+  const r=(S.runs||[]).find(x=>x.id===id);
+  if(!r){alert(T("cmp.notLoaded","这一轮还没读到，刷新运行列表后再试"));return}
+  const sum=r.summary||{};
+  // 设备标识与报告/对比同源：开跑时定下的「主机名（描述）」，老 run 没有则回退档案名
+  const dev=(((r.env||{}).dut||{}).label)||((r.env||{}).device||{}).name||"";
+  cmpAdd({key:"run:"+id,kind:"run",id:id,name:id,
+    meta:[dev||"-",r.started_at||""].join(" · "),
+    counts:sum.counts||{},total:sum.total||0});
+}
+
+function cmpBarEl(){
+  let bar=$("#cmpBar");
+  if(bar)return bar;
+  bar=el("div","","");bar.id="cmpBar";
+  bar.innerHTML=`<div class="h">${T("cmp.queue","对比队列")} <span class="pill" id="cmpBarN">0</span>
+      <div class="spacer"></div><button class="x" title="${T("cmp.collapse","收起")}" onclick="$('#cmpBar').classList.remove('on')">×</button></div>
+    <div class="b" id="cmpBarList"></div>
+    <div class="f"><button class="btn" onclick="cmpClear()">${T("cmp.clear","清空")}</button>
+      <button class="btn primary" id="cmpBarGo">${T("compare.start","开始对比")}</button></div>`;
+  document.body.appendChild(bar);
+  $("#cmpBarGo").onclick=()=>cmpStart();
+  return bar;
+}
+function cmpRenderBar(){
+  const bar=cmpBarEl();
+  const n=S.cmp.length;
+  $("#cmpBarN").textContent=n;
+  $("#cmpBarList").innerHTML=n?S.cmp.map((x,i)=>`<div class="row">
+      <span class="pill">${i+1}</span><span class="t" title="${esc(x.meta||"")}">${esc(x.name)}</span>
+      <button class="x" onclick="cmpRemove('${esc(x.key)}')">×</button></div>`).join(""):
+    '<div class="sub" style="padding:6px 2px">'+T("cmp.barEmpty","还没有加入任何结果")+'</div>';
+  // 「对比」与结果页本身就把队列摊开了，浮窗再飘着只会挡住内容
+  const quiet=(location.hash||"").slice(1).startsWith("compare");
+  if(n&&!quiet)bar.classList.add("on");else bar.classList.remove("on");
+}
+function cmpRenderQueue(){
+  const box=$("#cmpQueue");if(!box)return;
+  $("#cmpCount").textContent=S.cmp.length;
+  $("#cmpHint").textContent=S.cmp.length<2?T("cmp.needTwo","至少需要两份结果"):"";
+  $("#btnStartCompare").disabled=S.cmp.length<2;
+  box.innerHTML=S.cmp.length?`<div class="cmp-list">${S.cmp.map((x,i)=>`<div class="cmp-item">
+      <div class="idx">${i+1}</div>
+      <div><div class="nm">${esc(x.name)}</div><div class="mt">${esc(x.meta||"")}${
+        x.kind==="package"?T("cmp.pkgTag","　· 附件包"):""}</div></div>
+      <div class="bgroup" style="margin-left:auto">${countBadges(x.counts)}</div>
+      <button class="x" title="${T("cmp.remove","移除")}" onclick="cmpRemove('${esc(x.key)}')">×</button></div>`).join("")}</div>`
+    :'<div class="empty">'+T("cmp.queueEmpty","队列是空的。从「运行」列表加入，或上传附件包。")+'</div>';
+}
+function countBadges(c){
+  c=c||{};
+  return ["PASS","LIMITED","FAIL","BLOCKED","NOT_RUN"].filter(k=>c[k])
+    .map(k=>`<span class="b ${k}">${VL[k]||k} ${c[k]}</span>`).join("");
+}
+
+function cmpStart(){
+  if(S.cmp.length<2){alert(T("cmp.needTwoAlert","至少选两份结果才能对比。"));return}
+  const items=S.cmp.map(x=>x.kind==="run"?{kind:"run",id:x.id}:
+    {kind:"package",token:x.token,name:x.name});
+  const btn=$("#btnStartCompare");btn.disabled=true;btn.textContent=T("cmp.doing","对比中…");
+  api("/api/compare",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({items:items})}).then(d=>{
+      btn.disabled=false;btn.textContent=T("compare.start","开始对比");
+      location.hash="#compare/"+d.id;
+    }).catch(e=>{btn.disabled=false;btn.textContent=T("compare.start","开始对比");alert(T("cmp.fail","对比失败：")+e.message)});
+}
+
+async function loadCompare(){
+  cmpLoad();cmpRenderQueue();
+  try{
+    const hs=await api("/api/compares");
+    $("#cmpHistory").innerHTML=hs.length?`<div class="tbl"><table><thead><tr>
+        <th style="width:15%">${T("hist.th.id","编号")}</th><th>${T("hist.th.items","参与结果")}</th><th style="width:9%">${T("hist.th.cases","用例")}</th>
+        <th style="width:9%">${T("hist.th.diff","判定不一致")}</th><th style="width:17%">${T("hist.th.time","生成时间")}</th><th style="width:9%">${T("hist.th.report","报告")}</th></tr></thead><tbody>
+      ${hs.map(h=>`<tr class="case-row" onclick="location.hash='#compare/${h.id}'">
+        <td class="mono">${esc(h.id)}</td>
+        <td>${esc((h.labels||[]).join("  vs  "))}</td>
+        <td class="mono">${(h.summary||{}).cases||0}</td>
+        <td class="mono">${(h.summary||{}).different||0}</td>
+        <td class="mono">${esc(h.generated_at||"-")}</td>
+        <td><button class="btn mini" onclick="event.stopPropagation();window.open('/api/compare/${h.id}/report','_blank')">${T("hist.open","打开")}</button></td>
+      </tr>`).join("")}</tbody></table></div>`
+      :'<div class="empty">'+T("hist.none","还没有做过对比。")+'</div>';
+  }catch(e){$("#cmpHistory").innerHTML='<div class="empty">'+T("hist.fail","读取失败：")+esc(e.message)+'</div>'}
+}
+
+/* ---- 上传 ---- */
+function cmpUploadFiles(files){
+  const list=[...files].filter(f=>/\.zip$/i.test(f.name));
+  if(!list.length){alert(T("up.pickZip","请选择附件包（.zip）"));return}
+  list.forEach(f=>{
+    const rd=new FileReader();
+    rd.onload=()=>{
+      const b64=String(rd.result).split(",")[1]||"";
+      api("/api/compare/upload",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:f.name,data:b64})}).then(m=>{
+          cmpAdd({key:"pkg:"+m.token,kind:"package",token:m.token,name:m.name,
+            meta:[m.device||"-",m.os||"",m.tier||""].filter(Boolean).join(" · "),
+            counts:m.counts||{},total:m.total||0});
+        }).catch(e=>alert("「"+f.name+"」"+T("up.fail","解析失败：")+e.message));
+    };
+    rd.readAsDataURL(f);
+  });
+}
+
+let cmpPickSel=new Set();
+
+async function openPickRuns(){
+  const runs=await api("/api/runs");
+  S.runs=runs;
+  cmpPickSel=new Set(S.cmp.filter(x=>x.kind==="run").map(x=>x.id));
+  let box=$("#pickRuns");
+  if(!box){
+    box=el("div","modal","");box.id="pickRuns";
+    box.innerHTML=`<div class="mask" onclick="closePickRuns()"></div>
+      <div class="box"><div class="hd"><div class="t">${T("pick.title","选择要对比的运行")}</div>
+        <div class="spacer"></div><button class="btn mini" onclick="closePickRuns()">${T("drawer.close","关闭")}</button></div>
+        <div class="bd" id="pickBody"></div>
+        <div class="ft"><button class="btn" onclick="closePickRuns()">${T("pick.cancel","取消")}</button>
+          <button class="btn primary" id="pickOk">${T("pick.add","加入队列")}</button></div></div>`;
+    document.body.appendChild(box);
+  }
+  const fin=runs.filter(r=>["done","aborted"].includes(r.state));
+  $("#pickBody").innerHTML=fin.length?fin.map(r=>{
+    const s=r.summary||{};
+    return `<label class="pick"><input type="checkbox" value="${r.id}" ${cmpPickSel.has(r.id)?"checked":""}>
+      <span class="mono">${r.id}</span>
+      <span class="m">${esc(((r.env||{}).device||{}).name||"-")} · ${esc(r.started_at||"")} · ${s.total||0} ${T("unit.cases","条")}</span>
+      <span class="bgroup" style="margin-left:auto">${countBadges(s.counts||{})}</span></label>`;
+  }).join(""):'<div class="empty">'+T("pick.none","还没有跑完的 Run。")+'</div>';
+  $("#pickOk").onclick=()=>{
+    const picked=[...$("#pickBody").querySelectorAll("input:checked")].map(x=>x.value);
+    // 以弹窗里的勾选为准：取消勾选要真的移出队列
+    S.cmp=S.cmp.filter(x=>x.kind!=="run"||picked.includes(x.id));
+    picked.forEach(id=>{
+      if(S.cmp.some(x=>x.kind==="run"&&x.id===id))return;
+      const r=fin.find(y=>y.id===id);const s=r.summary||{};
+      S.cmp.push({key:"run:"+id,kind:"run",id:id,name:id,
+        meta:[((r.env||{}).device||{}).name||"-",r.started_at||""].join(" · "),
+        counts:s.counts||{},total:s.total||0});
+    });
+    cmpSave();closePickRuns();
+  };
+  box.classList.add("on");
+}
+function closePickRuns(){$("#pickRuns")?.classList.remove("on")}
+
+/* ---- 结果页 ---- */
+async function loadCompareView(id){
+  if(!id)return;
+  const body=$("#cmpBody");
+  body.innerHTML='<div class="empty">'+T("cmpv.loading","读取对比结果…")+'</div>';
+  let d;
+  try{d=await api("/api/compare/"+id)}catch(e){body.innerHTML='<div class="empty">'+esc(e.message)+'</div>';return}
+  const s=d.summary||{},its=d.items||[];
+  $("#cmpTitle").textContent=T("cmpv.title","对比 ")+its.map(x=>x.label).join(" vs ");
+  $("#cmpMeta").textContent=`${its.length} ${T("cmpv.items","份结果")} · ${T("cmpv.cases","用例")} ${s.cases} ${T("unit.cases","条")} · ${T("cmpv.comparable","可对比")} ${s.comparable??s.cases} ${T("unit.cases","条")}（${T("cmpv.same","一致")} ${s.consistent} / ${T("cmpv.diff","不一致")} ${s.different}）${s.single_sided?` · ${T("cmpv.single","仅单边有数据")} ${s.single_sided} ${T("unit.cases","条")}`:""} · ${T("cmpv.at","生成于")} ${d.generated_at}`;
+  $("#btnCmpReport").onclick=()=>window.open("/api/compare/"+id+"/report","_blank");
+  $("#btnCmpDownload").onclick=()=>{location.href="/api/compare/"+id+"/report?download=1"};
+  body.innerHTML=renderCmp(d);
+}
+
+function renderCmp(d){
+  const its=d.items||[];
+  const s=d.summary||{};
+  const esc2=esc;
+  const out=[];
+
+  // 可比性
+  out.push((d.warnings||[]).map(w=>`<div class="note-line ${esc(w.level)}">${esc(w.text)}</div>`).join(""));
+
+  // 一、参与对象
+  const envRow=(label,fn)=>`<tr><td class="sub">${esc(label)}</td>${its.map(it=>`<td>${fn(it)}</td>`).join("")}</tr>`;
+  out.push(`<h2>${T("cmp.sec1","一、参与对比的测试结果")}</h2><div class="tbl"><table><thead><tr><th style="width:120px">${T("row.item","项目")}</th>`+
+    its.map(it=>`<th>${esc(it.label)}${it.run_id?`<div class="sub mono" style="font-weight:400">${esc(it.run_id)}</div>`:""}</th>`).join("")+
+    '</tr></thead><tbody>');
+  out.push(envRow(T("row.device","被测设备"),it=>esc(it.device||"-")));
+  out.push(envRow(T("row.os","系统"),it=>esc((it.env||{}).os||"-")));
+  out.push(envRow(T("row.arch","架构 / 内核"),it=>`<span class="mono">${esc((it.env||{}).arch||"-")} · ${esc(((it.env||{}).kernel||"-").slice(0,22))}</span>`));
+  out.push(envRow("CPU",it=>esc(cpuText(it.env||{}))));
+  out.push(envRow(T("row.mem","内存 / swap"),it=>esc(`${fmtNum((it.env||{}).mem_total_gib)} / ${fmtNum((it.env||{}).swap_total_gib)} GiB`)));
+  out.push(envRow(T("row.runtime","容器运行时"),it=>esc(((it.env||{}).runtime||{}).name||"-")));
+  out.push(envRow(T("row.image","基础镜像"),it=>`<span class="mono">${esc((it.env||{}).image||"-")}</span>`));
+  out.push(envRow(T("row.tier","测试档位"),it=>esc((it.tier||{}).name||"-")));
+  out.push(envRow(T("row.time","开始 / 结束"),it=>`<span class="mono">${esc(it.started_at||"-")}<br>${esc(it.finished_at||"-")}</span>`));
+  out.push(envRow(T("row.source","来源"),it=>esc(it.kind==="package"?(it.legacy?T("src.pkgOld","附件包（旧版）"):T("src.pkg","附件包")):T("src.run","本平台 Run"))));
+  out.push(envRow(T("row.srcfile","来源文件"),it=>`<span class="mono">${esc(it.source_label||"—")}</span>`));
+  out.push('</tbody></table></div>');
+
+  // 二、结论分布
+  out.push(`<h2>${T("cmp.sec2","二、结论分布")}</h2><div class="grid g4">`);
+  out.push(its.map(it=>{
+    const c=it.counts||{};const total=[...Object.values(c)].reduce((a,b)=>a+b,0)||it.total||1;
+    const cls={PASS:"b1",LIMITED:"b2",FAIL:"b3",BLOCKED:"b4",NOT_RUN:"b5"};
+    const bars=["PASS","LIMITED","FAIL","BLOCKED","NOT_RUN"].filter(k=>c[k])
+      .map(k=>`<i class="${cls[k]}" style="width:${(c[k]*100/total).toFixed(2)}%"></i>`).join("");
+    return `<div class="stat"><div class="l">${esc(it.label)}</div>
+      <div style="font-size:21px;font-weight:650">${it.total||0} <span class="sub">${T("unit.cases","条")}</span></div>
+      <div class="bars">${bars||'<i class="b5" style="width:100%"></i>'}</div>
+      <div class="sub" style="margin-top:6px">${["PASS","LIMITED","FAIL","BLOCKED","NOT_RUN"].filter(k=>c[k]).map(k=>k+" "+c[k]).join(" · ")||T("cmp.noVerdict","无结论")}</div></div>`;
+  }).join(""));
+  out.push('</div>');
+
+  // 三、性能指标对比（图）
+  const chs=d.charts||[];
+  out.push(`<h2>${T("cmp.sec3","三、性能指标对比")}</h2>`);
+  out.push(`<p class="sub">${s.quantified||0} ${T("cmp.sec3a","条用例有量化指标，画出")} ${chs.length} ${T("cmp.sec3b","张图；其余")} ${s.verdict_only||0} ${T("cmp.sec3c","条是判定型（有/无、成功/失败），本来就没有数值可比，不是漏了数据。同图同单位，柱子越接近说明两边越像；虚线空位表示该来源没跑这条用例。")}</p>`);
+  if(!chs.length){
+    out.push(`<div class="note-line info">${T("cmp.sec3none","各来源都没有量化指标，本次只能比判定。旧版附件包只带单个指标，重新导出一次就能出图。")}</div>`);
+  }else{
+    out.push('<div class="charts">'+chs.map(c=>`<div class="chart">
+      <div class="ch-h"><b>${esc(c.title)}</b><span class="ch-u">${esc(c.unit||"")}</span></div>
+      <div class="ch-l">${(c.series||[]).map(x=>`<span class="lg"><i style="background:${esc(x.color)}"></i>${esc(x.label)}</span>`).join("")}</div>
+      ${c.svg}
+      <div class="ch-n">${esc(c.note||"")}</div></div>`).join("")+'</div>');
+  }
+
+  // 四、判定矩阵
+  out.push(`<h2>${T("cmp.sec4","四、判定矩阵")}</h2><p class="sub">${T("cmp.sec4note","同一用例在不同设备上判成什么。判据是同一套阈值，判定可以横比。")}</p>`);
+  out.push(`<div class="tbl"><table class="matrix"><thead><tr><th style="width:76px">${T("row.id","编号")}</th><th>${T("row.case","用例")}</th>`+
+    its.map(it=>`<th style="text-align:center">${esc(it.label)}</th>`).join("")+'</tr></thead><tbody>');
+  (d.rows||[]).forEach(r=>{
+    out.push(`<tr><td class="mono">${esc(r.id)}</td><td>${esc(r.name)}</td>`);
+    r.cells.forEach(c=>{
+      if(!c.present){out.push(`<td><span class="b NA">${T("cmp.missing","缺跑")}</span></td>`);return}
+      const val=(typeof c.value==="number")?`<div class="sub mono">${fmtNum(c.value)}${c.unit?" "+esc(c.unit):""}</div>`:"";
+      out.push(`<td><span class="b ${esc(c.verdict)}">${esc(VL[c.verdict]||c.verdict)}</span>${val}</td>`);
+    });
+    out.push("</tr>");
+  });
+  out.push('</tbody></table></div>');
+
+  // 五、差异清单
+  out.push(`<h2>${T("cmp.sec5","五、差异清单（")}${(d.diffs||[]).length}${T("cmp.sec5b"," 项）")}</h2>`);
+  if(!(d.diffs||[]).length)out.push(`<div class="note-line ok">${T("cmp.sec5none","没有判定差异，也没有超过 5% 的数值差异。")}</div>`);
+  else out.push((d.diffs||[]).map(x=>{
+    if(x.kind==="verdict"){
+      return `<div class="diffcard"><div class="h">${esc(x.id)} ${esc(x.name)}　${T("cmp.verdictDiff","判定不一致")}</div>`+
+        (x.cells||[]).map(c=>`<div class="l">${esc(c.label)}：<b>${esc(VL[c.verdict]||c.verdict)}</b>${c.reason?"　"+esc(c.reason):""}</div>`).join("")+`</div>`;
+    }
+    return `<div class="diffcard metric"><div class="h">${esc(x.id)} ${esc(x.name)}　${T("cmp.metricDiff","数值差异超过 5%")}</div>
+      <div class="l">${esc(x.detail)}</div></div>`;
+  }).join(""));
+
+  // 六、指标明细（每条用例的全部量化指标）
+  const det=d.detail||[];
+  out.push(`<h2>${T("cmp.sec6","六、指标明细")}</h2>`);
+  out.push(`<p class="sub">${T("cmp.sec6note","每条用例的全部量化指标，按「先比值、后绝对值」排列。百分数是相对第一个有值来源的差异；箭头颜色按该指标的判据方向：绿色更好，红色更差。")}</p>`);
+  if(!det.length){
+    out.push(`<div class="note-line info">${T("cmp.sec6none","没有任何一条用例产出量化指标，本次只能比判定。")}</div>`);
+  }else{
+    out.push(`<div class="tbl"><table><thead><tr><th style="width:74px">${T("row.id","编号")}</th><th style="width:19%">${T("row.case","用例")}</th><th>${T("row.metric","指标")}</th><th style="width:76px">${T("row.unit","单位")}</th>`+
+      its.map(it=>`<th style="text-align:right">${esc(it.label)}</th>`).join("")+'</tr></thead><tbody>');
+    det.forEach(g=>{
+      g.rows.forEach((row,i)=>{
+        out.push("<tr>");
+        if(i===0){
+          out.push(`<td class="mono" rowspan="${g.rows.length}" style="vertical-align:top">${esc(g.id)}</td>
+            <td rowspan="${g.rows.length}" style="vertical-align:top">${esc(g.name)}${g.title&&g.title!==g.name?`<div class="sub" style="font-size:11.5px">${esc(g.title)}</div>`:""}</td>`);
+        }
+        const base=row.values.find(v=>typeof v==="number");
+        out.push(`<td>${esc(row.label)}</td><td class="sub">${esc(row.unit||"-")}</td>`);
+        row.values.forEach(v=>{
+          if(typeof v!=="number"){out.push('<td class="sub" style="text-align:right">-</td>');return}
+          let arrow="";
+          if(base&&v!==base){
+            const dp=(v-base)*100/base;
+            if(Math.abs(dp)>=0.5&&row.dir){
+              const better=row.dir==="down"?(dp<0):(dp>0);
+              arrow=`<span class="${better?"pos":"neg"}" style="font-size:11px"> ${dp>0?"+":""}${dp.toFixed(1)}%</span>`;
+            }
+          }
+          out.push(`<td class="mono" style="text-align:right">${fmtNum(v)}${arrow}</td>`);
+        });
+        out.push("</tr>");
+      });
+    });
+    out.push('</tbody></table></div>');
+  }
+
+  // 七、门禁
+  out.push(`<h2>${T("cmp.sec7","七、环境门禁对照")}</h2><div class="tbl"><table><thead><tr><th style="width:120px">${T("row.item","项目")}</th>`+
+    its.map(it=>`<th style="text-align:center">${esc(it.label)}</th>`).join("")+'</tr></thead><tbody>');
+  [["pass","PASS"],["warn","WARN"],["fail","FAIL"],["na",T("cmp.gateNa","不适用")]].forEach(([k,label])=>{
+    out.push(`<tr><td class="sub">${label}</td>`+
+      its.map(it=>`<td class="mono" style="text-align:center">${(it.gate||{})[k]??"-"}</td>`).join("")+"</tr>");
+  });
+  out.push('</tbody></table></div>');
+
+  out.push(`<p class="sub" style="margin-top:26px">${T("cmp.sec7note","结论只做分层对照，不合成总分、不排名：不同判定的项目不能相加。")}</p>`);
+  return out.join("");
+}
+
+function cpuText(env){
+  const p=env.cpus_physical,l=env.cpus_logical;
+  if(p&&l&&p!==l)return `${p} ${T("cpu.physical","物理核")} / ${l} ${T("cpu.logical","逻辑核")}`;
+  if(p||l)return `${p||l} ${T("unit.cores","核")}`+(env.cpus_smt===false?T("cpu.smtOff","（超线程关闭）"):"");
+  return "-";
+}
+function fmtNum(v){
+  if(v==null||v==="")return "-";
+  if(typeof v!=="number")return String(v);
+  if(Math.abs(v)>=1000)return v.toLocaleString("zh-CN",{maximumFractionDigits:1});
+  if(Math.abs(v)>=10)return v.toFixed(2);
+  if(Math.abs(v)>=1)return v.toFixed(3);
+  return v.toFixed(4);
+}
+
+async function openRun(id){
+  if(!id)return;
+  if(S.es){S.es.close();S.es=null}
+  $("#logBox").innerHTML="";
+  gateNA_open=false;gateSel=null;
+  const r=await api("/api/runs/"+id);
+  S.run=r; paintRun(r);
+  S.es=new EventSource("/api/runs/"+id+"/events");
+  S.es.onmessage=ev=>{try{onEvent(JSON.parse(ev.data))}catch(e){}};
+  S.es.addEventListener("error",()=>{});
+}
+function onEvent(ev){
+  const t=ev.type,p=ev.payload||{};
+  if(t==="log"){addLog(p.line)}
+  if(t==="monitor"){if(p.temp_c!=null)addLog(`[monitor] 温区 ${p.temp_c}°C，可用内存 ${p.mem_avail_gib}GiB`)}
+  if(t==="alert"){addLog("⚠ "+p.msg,true)}
+  if(t==="gate.item"){const items=((S.run||{}).gate||{}).items||[];
+    const it=items.find(x=>x.code===p.code);
+    if(it)Object.assign(it,p);else if(S.run){S.run.gate=S.run.gate||{items:[]};S.run.gate.items.push(p)}
+    paintGate((S.run||{}).gate||{items:[]})}
+  if(t==="state"){addLog("→ "+p.state+"　"+(p.msg||""));refreshRun()}
+  if(t==="pause"){addLog("⏸ "+p.msg,true);refreshRun()}
+  if(t==="case.start"){addLog(`▶ ${p.case} ${p.name}（${p.readiness}）`);refreshRun()}
+  if(t==="case.end"){addLog(`■ ${p.case} → ${p.verdict}：${p.reason}`,p.verdict==="FAIL");refreshRun()}
+  if(t==="end"||p.state==="done"||p.state==="aborted"){setTimeout(refreshRun,300)}
+}
+function addLog(line,err){
+  const box=$("#logBox");
+  const d=el("div",err?"er":null,`<span class="t">${new Date().toLocaleTimeString()}</span> ${esc(line)}`);
+  box.appendChild(d);box.scrollTop=box.scrollHeight;
+  while(box.children.length>400)box.removeChild(box.firstChild);
+}
+async function refreshRun(){if(!S.run)return;const r=await api("/api/runs/"+S.run.id);S.run=r;paintRun(r)}
+
+function paintRun(r){
+  $("#runTitle").textContent="Run "+r.id;
+  $("#runMeta").innerHTML=`${T("run.plan","计划")} <span class="mono">${esc(r.plan_id)}</span>　profile ${esc(r.profile)}　
+    ${T("run.envLabel","环境")} <b>${esc((r.summary||{}).env_class||"-")}</b>　${T("run.evLabel","证据")} <span class="mono">${esc(r.dir_name||"-")}</span>
+    ${r.note?'<br><span style="color:#a8620a">'+esc(r.note)+'</span>':''}`;
+  const pr=r.progress||{pct:0};
+  $("#runBar").style.width=pr.pct+"%";
+  $("#runPct").textContent=pr.paused?((pr.done||0)+"/"+(pr.total||0)+" "+T("unit.cases","条")+" · "+T("state.pausedLong","等确认")):(pr.pct+"%");
+  $("#runPhase").textContent=T("run.ph."+r.state,{queued:"排队",gating:"门禁中",running:"执行中",stopping:"停载中",auditing:"审计中",paused:"等人工确认",done:"完成",aborted:"已中止"}[r.state]||r.state);
+  paintPause(r);
+  paintGate(r.gate||{items:[]});
+  $("#caseProgTitle").textContent=T("prog.title","用例进度")+"（"+T("prog.thisRound","本轮")+" "+(r.cases||[]).length+" "+T("unit.cases","条")+"）";
+  const body=$("#caseProg");body.innerHTML="";
+  (r.cases||[]).forEach(c=>{
+    const waiting=r.state==="paused"&&r.pending&&c.case_id===r.pending.case_id;
+    const tr=el("tr");tr.innerHTML=`<td class="mono">${c.case_id}</td>
+      <td><span class="b ${c.readiness||''}">${c.readiness||"-"}</span></td>
+      <td>${waiting?`<span class="b paused">${T("state.pausedLong","等确认")}</span>`
+        :(c.verdict?`<span class="b ${c.verdict}">${c.verdict}</span>`:`<span class="pill">${T("state.running","运行中")}</span>`)}</td>
+      <td class="mono">${c.seconds?c.seconds+"s":"-"}</td>
+      <td style="font-size:12px;color:var(--ink2)">${esc((c.reason||"").slice(0,110))}</td>`;
+    body.appendChild(tr);
+  });
+  $("#btnStop").disabled=["done","aborted"].includes(r.state);
+  renderRetry(r);
+  // 暂停时报告/记录还没生成：这时候点开只会看到一份「还有一半没跑」的东西，
+  // 容易被当成结论。按钮禁用并把原因写在 title 上。
+  const pausedNow=r.state==="paused";
+  ["btnReport","btnRecord","btnRecordWord","btnRecordPdf","btnRecordPkg"].forEach(id=>{
+    const b=$(id); if(!b)return;
+    b.disabled=pausedNow;
+    b.title=pausedNow?T("run.pausedTitle","等待人工确认，本轮结束后才能生成"):"";
+  });
+  if(!$("#logBox").children.length&&["done","aborted"].includes(r.state)){
+    $("#logBox").innerHTML='<div class="t">'+T("run.logEnded","本轮已结束，实时日志不回放。逐轮原始输出见证据目录 20-run/&lt;用例&gt;/r&lt;n&gt;/。")+'</div>';
+  }
+}
+
+// ── 补测建议 ──────────────────────────────────────────────────
+// 一轮结束后告诉人「哪些该补」：FAIL/LIMITED/NOT_RUN/BLOCKED 各自原因不同，
+// 分栏列出来比一句「共 5 项」有用。补测只能新建 Run——同一轮里重跑会把
+// 封存的结论换成另一个时间点的数，报告上却没有地方标得出来。
+let _retryRun=null;
+async function renderRetry(r){
+  const box=$("#retryBox"); if(!box)return;
+  if(!["done","aborted"].includes(r.state)){box.classList.add("hidden");return}
+  if(_retryRun!==r.id){
+    _retryRun=r.id;
+    try{S.retry=await api("/api/runs/"+r.id+"/retry")}catch(e){S.retry=null}
+  }
+  const d=S.retry||{};
+  const ids=d.ids||[];
+  if(!ids.length){box.classList.add("hidden");return}
+  const ORDER=[[ "FAIL",T("retry.whyFail","有门禁明确不成立")],[ "LIMITED",T("retry.whyLimited","结论不成立或重复性未达标")],
+               ["NOT_RUN",T("retry.whyNotRun","未执行或等人工确认")],[ "BLOCKED",T("retry.whyBlocked","缺依赖")]];
+  const rows=ORDER.filter(([k])=>((d.buckets||{})[k]||[]).length).map(([k,lab])=>{
+    const list=(d.buckets||{})[k]||[];
+    return `<div style="margin:4px 0"><span class="b ${k}">${k}</span>
+      <span class="sub">${esc(lab)}</span>
+      <div class="mono" style="font-size:11.5px;margin-top:3px">${list.map(x=>esc(x.id)).join("　")}</div></div>`;
+  }).join("");
+  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px">
+    <div><b>${T("retry.title","建议补测")} ${ids.length} ${T("retry.unit","项")}</b>
+      <div class="sub" style="margin:2px 0 8px">${esc(d.note||"")}</div>${rows}</div>
+    <button class="btn" onclick="prefillRetry()">${T("retry.pick","勾选这些项")}</button></div>`;
+  box.classList.remove("hidden");
+}
+function prefillRetry(){
+  const ids=(S.retry||{}).ids||[];
+  S.sel.clear(); ids.forEach(i=>S.sel.add(i));
+  _retryRun=null;
+  location.hash="#cases";
+  setTimeout(()=>{renderCases();syncBar()},30);
+}
+
+// ── 待人工确认 ────────────────────────────────────────────────
+// 暂停有两种：步骤级（命令停在该步之前）与门禁级（命令已跑完，只差人看现场）。
+// 前者确认后才执行该步；后者只重判、不重跑命令。页面必须把这两件事说清楚，
+// 否则现场会以为「点了通过就等于重跑一遍」。
+function paintPause(r){
+  const box=$("#pauseBox"); const p=(r||{}).pending;
+  if(!r||r.state!=="paused"||!p){box.classList.add("hidden");box.innerHTML="";return}
+  box.classList.remove("hidden");
+  const ev=`<button class="btn" id="pnEv">${T("pause.seeEv","看该用例证据")}</button>`;
+  if(p.kind==="step"){
+    const st=p.step||{};
+    box.innerHTML=`<div class="ph"><b>${T("pv.humanTitle","需要人工确认")}</b>
+        <span class="b paused">${esc(p.case_id)} ${T("pause.stepNo","第")} ${esc(st.no)} ${T("pause.stepUnit","步")}</span>
+        <span class="sub">${esc(p.case_name||"")}　${esc(p.at||"")}</span></div>
+      <div class="row"><span class="k">${T("pause.act","动作")}</span>${esc(st.act||"-")}</div>
+      <div class="row"><span class="k">${T("pause.chk","判据")}</span>${esc(st.chk||T("pause.noChk","本步未写判据，按方案原文判断"))}</div>
+      <div class="row" style="color:var(--ink3)">${T("pause.hint","命令停在该步之前。通过后执行该步并继续后面所有步骤；不通过则本项记失败，后续用例照常执行。已跑过的步骤不会重跑。")}</div>
+      <div class="row"><textarea class="note" id="pnNote" placeholder="${T("pause.notePh","备注（写进台账，可空）")}"></textarea></div>
+      <div class="btns"><button class="btn primary" id="pnPass">${T("pause.pass","通过，继续")}</button>
+        <button class="btn danger" id="pnReject">${T("pause.reject","不通过")}</button>${ev}</div>`;
+    $("#pnPass").onclick=()=>submitPause("pass");
+    $("#pnReject").onclick=()=>submitPause("reject");
+  }else{
+    const hs=p.human||[];
+    box.innerHTML=`<div class="ph"><b>${T("pause.gateTitle","需要门禁确认")}</b>
+        <span class="b paused">${esc(p.case_id)}</span>
+        <span class="sub">${esc(p.case_name||"")}　${T("pause.gateSub","命令已跑完，确认后只重判、不重跑")}</span></div>
+      <div class="row" style="color:var(--ink3)">${T("pause.gateHint","这些判据只能人看现场（许可、窗口期、对端、设备在位）。留空表示没看过，该项保持「待确认」，整体不给结论——不会因为留空就当成通过。")}</div>
+      ${hs.map(h=>`<div class="gitem"><div class="id">${esc(h.id)}</div>
+        <div class="msg">${esc(h.msg||"")}</div>
+        <label><input type="radio" name="g_${esc(h.id)}" value="1"> ${T("word.yes","是")}</label>
+        <label><input type="radio" name="g_${esc(h.id)}" value="0"> ${T("word.no","否")}</label></div>`).join("")}
+      <div class="row"><textarea class="note" id="pnNote" placeholder="${T("pause.notePh","备注（写进台账，可空）")}"></textarea></div>
+      <div class="btns"><button class="btn primary" id="pnGate">${T("pause.gateSubmit","提交并重判")}</button>${ev}</div>`;
+    $("#pnGate").onclick=()=>submitPause("gate");
+  }
+  $("#pnEv").onclick=()=>showCaseEvidence(p.case_id);
+}
+
+async function submitPause(kind){
+  const r=S.run; if(!r||!r.pending)return;
+  const p=r.pending;
+  const noteEl=$("#pnNote"); const note=noteEl?noteEl.value:"";
+  let confirm={};
+  if(p.kind==="step"){
+    confirm[String((p.step||{}).no)]=kind==="pass";
+  }else{
+    (p.human||[]).forEach(h=>{
+      const sel=document.querySelector(`input[name="g_${h.id}"]:checked`);
+      if(sel)confirm[h.id]=sel.value==="1";
+    });
+    if(!Object.keys(confirm).length){
+      alert(T("pause.needOne","至少给一条门禁结论。没看过的可以留空，它会保持待确认。"));return;
+    }
+  }
+  const btns=[...document.querySelectorAll("#pauseBox button")];
+  btns.forEach(b=>b.disabled=true);
+  try{
+    await api("/api/runs/"+r.id+"/resume",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({confirm,note})});
+    addLog("→ "+T("pause.submitted","已提交人工结论，从断点继续"));
+    setTimeout(refreshRun,400);
+  }catch(e){
+    alert(T("pause.submitFail","提交失败：")+e.message);
+    btns.forEach(b=>b.disabled=false);
+  }
+}
+
+async function showCaseEvidence(cid){
+  if(!S.run)return;
+  const box=$("#runDetail");
+  box.innerHTML=`<h2>${esc(cid)} ${T("ev.title","的证据")}</h2><p class="sub">${T("set.loading","读取中…")}</p>`;
+  try{
+    const d=await api("/api/runs/"+S.run.id+"/evidence");
+    const rows=(d.files||[]).filter(f=>f.path.indexOf("20-run/"+cid+"/")===0);
+    box.innerHTML=`<h2>${esc(cid)} ${T("ev.title","的证据")}（${rows.length} ${T("ev.files","个文件")}）</h2>
+      <p class="sub">${T("ev.root","根目录")} <span class="mono">${esc(d.root)}</span>　${T("ev.readonly","只读，封存后不可改")}</p>
+      <div class="tbl"><table><thead><tr><th>${T("ev.path","路径")}</th><th style="width:90px">${T("ev.size","大小")}</th></tr></thead><tbody>
+      ${rows.map(f=>`<tr><td class="mono"><a href="/api/file?id=${S.run.id}&path=${encodeURIComponent(f.path)}" target="_blank">${esc(f.path)}</a></td>
+        <td class="mono">${f.bytes}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }catch(e){box.innerHTML=`<p class="sub">${T("ev.fail","读取证据失败：")}${esc(e.message)}</p>`}
+}
+
+// ── 基础测试展示 ────────────────────────────────────────────────
+// 20 项固定门禁，非用例。NA 默认折叠；点格子看实测值与判定说明。
+let gateNA_open=false, gateSel=null;
+
+function gateCell(i){
+  const t=[i.name||"", i.value||"-", i.detail||""].join("｜");
+  return `<div class="gate ${i.status}${gateSel===i.code?" sel":""}" data-code="${i.code}" title="${esc(t)}">
+    <div class="c">${i.code}</div><div class="n">${esc(i.name||"")}</div><div class="s">${i.status}</div></div>`;
+}
+
+function paintGate(g){
+  const items=g.items||[];
+  const sum=$("#gateSum"), grid=$("#gateGrid"), naWrap=$("#gateNaWrap"), naGrid=$("#gateNaGrid");
+  if(!items.length){sum.innerHTML="";grid.innerHTML="";naWrap.classList.add("hidden");$("#gateDet").classList.add("hidden");return}
+  const cnt={PASS:0,WARN:0,FAIL:0,NA:0};
+  items.forEach(i=>{cnt[i.status]=(cnt[i.status]||0)+1});
+  sum.innerHTML=[["PASS",T("gate.PASS","通过")],["WARN",T("gate.WARN","警示")],["FAIL",T("gate.FAIL","阻断")],["NA",T("cmp.gateNa","不适用")]]
+    .filter(([k])=>cnt[k]).map(([k,lab])=>`<span class="g ${k}">${lab} ${cnt[k]}</span>`).join("");
+  grid.innerHTML=items.filter(i=>i.status!=="NA").map(gateCell).join("");
+  const nas=items.filter(i=>i.status==="NA");
+  naWrap.classList.toggle("hidden",!nas.length);
+  if(nas.length){
+    naGrid.innerHTML=nas.map(gateCell).join("");
+    naGrid.classList.toggle("hidden",!gateNA_open);
+    $("#btnNa").textContent=T("gate.naBtn","本机不适用")+" "+nas.length+" "+T("gate.items","项")+"（"+nas.map(i=>i.code).join(" / ")+"）— "+(gateNA_open?T("gate.collapse","点击收起"):T("gate.expand","点击展开"));
+  }
+  if(gateSel)showGateDet(gateSel,true);else $("#gateDet").classList.add("hidden");
+}
+
+function showGateDet(code,keep){
+  const items=((S.run||{}).gate||{}).items||[];
+  const it=items.find(i=>i.code===code);
+  const box=$("#gateDet");
+  if(!it){box.classList.add("hidden");return}
+  if(!keep&&gateSel===code){gateSel=null;box.classList.add("hidden");
+    document.querySelectorAll(".gate.sel").forEach(n=>n.classList.remove("sel"));return}
+  gateSel=code;
+  document.querySelectorAll(".gate").forEach(n=>n.classList.toggle("sel",n.dataset.code===code));
+  box.innerHTML=`<div class="h"><span class="mono">${it.code}</span><span>${esc(it.name||"")}</span>
+      <span class="b ${it.status}">${it.status}</span></div>
+    <div class="kv2">
+      <div class="k">${T("gate.value","实测值")}</div><div class="mono">${esc(it.value==null?"-":String(it.value))}</div>
+      <div class="k">${T("gate.detail","判定说明")}</div><div>${esc(it.detail||"-")}</div>
+      <div class="k">${T("gate.basis","口径")}</div><div>${it.status==="NA"?T("gate.basisNA","本机不具备该判据，不作为通过或失败"):it.status==="WARN"?T("gate.basisWARN","预研口径下硬件项降级，报告中披露"):T("gate.basisOK","按方案判据判定")}</div>
+    </div>`;
+  box.classList.remove("hidden");
+}
+
+$("#gateGrid").onclick=e=>{const c=e.target.closest(".gate");if(c)showGateDet(c.dataset.code)};
+$("#gateNaGrid").onclick=e=>{const c=e.target.closest(".gate");if(c)showGateDet(c.dataset.code)};
+$("#btnNa").onclick=()=>{gateNA_open=!gateNA_open;
+  $("#gateNaGrid").classList.toggle("hidden",!gateNA_open);
+  const nas=(((S.run||{}).gate||{}).items||[]).filter(i=>i.status==="NA");
+  $("#btnNa").textContent=T("gate.naBtn","本机不适用")+" "+nas.length+" "+T("gate.items","项")+"（"+nas.map(i=>i.code).join(" / ")+"）— "+(gateNA_open?T("gate.collapse","点击收起"):T("gate.expand","点击展开"))};
+
+$("#btnStop").onclick=async()=>{if(!S.run)return;if(!confirm(T("run.stopConfirm","停止后本轮作废，补测需新建 Run。确认？")))return;
+  await api("/api/runs/"+S.run.id+"/stop",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})};
+$("#btnReport").onclick=()=>{if(S.run)window.open("/api/runs/"+S.run.id+"/report","_blank")};
+$("#btnRecord").onclick=()=>{if(S.run)window.open("/api/runs/"+S.run.id+"/record","_blank")};
+$("#btnRecordWord").onclick=()=>{if(S.run)location.href="/api/runs/"+S.run.id+"/record.docx"};
+$("#btnRecordPdf").onclick=async()=>{
+  if(!S.run)return;
+  const btn=$("#btnRecordPdf"),old=btn.textContent;
+  btn.disabled=true;btn.textContent=T("run.pdfBusy","PDF 生成中…（首次约 1 分钟）");
+  try{
+    const r=await fetch("/api/runs/"+S.run.id+"/record.pdf");
+    const ct=(r.headers.get("Content-Type")||"").toLowerCase();
+    if(!r.ok||ct.indexOf("json")>=0){
+      const d=await r.json().catch(()=>({}));
+      alert(d.error||(T("run.pdfFail","PDF 导出失败")+"（HTTP "+r.status+"）"));
+      return;
+    }
+    const b=await r.blob();
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(b);
+    a.download=S.run.id+"-测试记录.pdf";
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }catch(e){alert(T("run.pdfFail","PDF 导出失败")+"："+e)}
+  finally{btn.disabled=false;btn.textContent=old;}
+};
+$("#btnRecordPkg").onclick=()=>{if(S.run)location.href="/api/runs/"+S.run.id+"/record-package"};
+$("#btnEvidence").onclick=async()=>{
+  if(!S.run)return;
+  const d=await api("/api/runs/"+S.run.id+"/evidence");
+  const box=$("#runDetail");
+  box.innerHTML=`<h2>${T("evIndex.title","证据索引")}（${d.count} ${T("ev.files","个文件")}）</h2>
+    <p class="sub">${T("ev.root","根目录")} <span class="mono">${esc(d.root)}</span>　index.sha256 <span class="mono">${esc((d.index_sha256||"").slice(0,24))}…</span></p>
+    <div class="tbl"><table><thead><tr><th>${T("ev.path","路径")}</th><th style="width:90px">${T("ev.size","大小")}</th><th style="width:220px">SHA256</th></tr></thead><tbody>
+    ${d.files.slice(0,400).map(f=>`<tr><td class="mono"><a href="/api/file?id=${S.run.id}&path=${encodeURIComponent(f.path)}" target="_blank">${esc(f.path)}</a></td>
+      <td class="mono">${f.bytes}</td><td class="mono" style="color:#6b7684">${f.sha256.slice(0,16)}…</td></tr>`).join("")}
+    </tbody></table></div>`;
+};
+
+async function loadLedger(){
+  const rows=await api("/api/ledger");
+  const box=$("#ledgerBox");
+  if(!rows.length){box.innerHTML='<div class="empty">'+T("ledger.none","台账为空。")+'</div>';return}
+  box.innerHTML=`<div class="tbl"><table><thead><tr><th style="width:160px">${T("ledger.th.time","时间")}</th><th style="width:90px">${T("ledger.th.kind","类型")}</th><th style="width:170px">Run</th><th style="width:90px">${T("row.case","用例")}</th><th>${T("ledger.th.detail","说明")}</th></tr></thead><tbody>
+    ${rows.map(l=>`<tr><td class="mono">${esc(l.ts)}</td><td><span class="b ${l.kind==='fail'?'FAIL':'BLOCKED'}">${esc(l.kind)}</span></td>
+      <td class="mono"><a href="#run/${l.run_id}">${l.run_id}</a></td><td class="mono">${esc(l.case_id||"-")}</td>
+      <td class="col-note">${esc(l.detail)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+const SETFIELDS=[["dut_name",T("setf.dut","被测机名称"),"text"],["temp_warn",T("setf.temp","停载温区 (°C)"),"number"],
+  ["cv_limit",T("setf.cv","重复性阈值 CV (%)"),"number"],["rounds",T("setf.rounds","默认重复轮数"),"number"],
+  ["mem_recipe_gib",T("setf.recipe","配方内存兜底 (GiB)"),"number"],["gate_temp_seconds",T("setf.gatetemp","门禁温度采样 (s)"),"number"],
+  ["image",T("setf.image","基础镜像"),"text"],["fio_dir",T("setf.fiodir","fio 测试目录"),"text"],
+  ["net_peer",T("setf.peer","网络对端地址"),"text"],["ctx_service",T("setf.ctx","上下文服务地址"),"text"]];
+
+const KINDOPTS=[["x86","x86_64"],["target",T("kind.target","服务器（本机即被测）")],
+  ["aarch64",T("kind.aarch64","aarch64 服务器")],["x86_64",T("kind.x64","x86_64 服务器")]];
+async function loadDevice(){
+  const box=$("#devBox");
+  if(!box)return;
+  try{
+    let d=await api("/api/devices");
+    let dev=(d.items||[])[0];
+    if(!dev){
+      box.innerHTML='<div class="empty">'+T("dev.probing","尚未建立设备档案，正在探测本机…")+'</div>';
+      dev=await api("/api/devices",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({probe:true})});
+    }
+    renderDevice(await api("/api/devices/"+dev.id));
+  }catch(e){
+    box.innerHTML='<div class="empty">'+T("dev.fail","设备档案读取失败：")+esc(e.message)+'</div>';
+  }
+}
+
+function renderDevice(det){
+  const e=det.env_brief||{};
+  const kindOpts=KINDOPTS.map(function(p){
+    return '<option value="'+p[0]+'"'+(det.kind===p[0]?' selected':'')+'>'+p[1]+'</option>';}).join("");
+  const rows=(det.params_preview||[]).map(function(r){
+    const changed=(r.arg_from&&r.arg_to&&r.arg_from!==r.arg_to);
+    const argCell=r.arg_from
+      ? (changed?'<span class="mono" style="color:var(--warn)">'+esc(r.arg_from)+' → '+esc(r.arg_to)+'</span>'
+                :'<span class="mono">'+esc(r.arg_to||r.arg_from)+'</span>')
+      : '<span style="color:var(--ink3)">-</span>';
+    const ck=(r.checks||[]).map(function(c){
+      return '<span class="mono" style="margin-right:10px">'+esc(c.k)+' '+esc(c.op)+' '+esc(c.v)+'</span>';
+    }).join("");
+    return '<tr><td class="mono">'+esc(r.case)+'</td><td>'+esc(r.name||"")+'</td><td>'+argCell+'</td><td>'+ck+'</td></tr>';
+  }).join("");
+  $("#devBox").innerHTML=
+    '<div class="kv" style="grid-template-columns:96px 1fr 96px 1fr;gap:5px 12px">'+
+      '<dt>'+T("dev.name","设备名称")+'</dt><dd><input id="devName" value="'+esc(det.name||"")+'" style="width:220px"></dd>'+
+      '<dt>'+T("dev.kind","类型")+'</dt><dd><select id="devKind" style="width:220px">'+kindOpts+'</select></dd>'+
+      '<dt>'+T("dev.note","设备描述")+'</dt><dd><input id="devNote" value="'+esc(det.note||"")+'" style="width:220px" '+
+        'placeholder="'+T("dev.notePh","如 16核-RHEL9 验证机")+'">'+
+        '<span style="color:var(--ink3);font-size:11.5px;margin-left:8px">'+T("dev.noteHint","留空则报告/对比只用主机名")+'</span></dd>'+
+      '<dt>'+T("dev.dutLabel","报告中的标识")+'</dt><dd class="mono">'+esc(det.dut_label||"-")+
+        '<span style="color:var(--ink3);font-size:11.5px;margin-left:8px">'+T("dev.dutHint","下一轮起生效，已跑过的记录不改")+'</span></dd>'+
+      '<dt>'+T("dev.arch","架构")+'</dt><dd class="mono">'+esc(e.arch||"-")+'</dd>'+
+      '<dt>'+T("dev.hostname","主机名")+'</dt><dd class="mono">'+esc(e.hostname||"-")+'</dd>'+
+      '<dt>CPU</dt><dd class="mono" style="grid-column:span 3">'+esc(e.cpu_model||"-")+'</dd>'+
+      '<dt>'+T("dev.cores","核数口径")+'</dt><dd class="mono">'+T("dev.physical","物理")+' '+(det.cpus_physical||det.cpus||"-")+' '+T("unit.cores","核")+' · '+T("dev.logical","逻辑")+' '+(det.cpus||"-")+' '+T("unit.cores","核")+
+        (e.cpus_smt===true?T("dev.smtOn","（SMT 开启）"):e.cpus_smt===false?T("dev.smtOff","（SMT 关闭）"):"")+
+        (e.cpus_quota?" · "+T("dev.quota","cgroup 限额")+" "+e.cpus_quota+" "+T("unit.cores","核"):"")+
+        '<span style="color:var(--ink3);font-size:11.5px"> '+T("dev.coreHint","CPU 类用例（C03/C04）按逻辑核取线程数")+'</span></dd>'+
+      '<dt>'+T("row.mem","内存 / swap")+'</dt><dd class="mono">'+(det.mem_gib||"-")+' GiB / '+esc(e.swap_total_gib||0)+' GiB</dd>'+
+      '<dt>NUMA / swap</dt><dd class="mono">'+esc(e.numa_nodes||"-")+' '+T("dev.nodes","节点")+' / '+esc(e.swap_total_gib||0)+' GiB</dd>'+
+      '<dt>'+T("dev.sbxQuota","单沙箱配额")+'</dt><dd class="mono">'+((det.tier||{}).scale||{}).sb_cpus+' '+T("unit.cores","核")+' / '+
+        ((det.tier||{}).scale||{}).sb_mem_gib+' GiB<span style="color:var(--ink3);font-size:11.5px"> '+T("dev.afterTier","档位后生效值")+'（'+T("dev.derived","设备派生")+' '+det.sb_cpus+' '+T("unit.cores","核")+' / '+det.sb_mem_gib+' GiB）</span></dd>'+
+      '<dt>'+T("dev.recipe","内存配方")+'</dt><dd class="mono">'+((det.tier||{}).scale||{}).mem_recipe_gib+' GiB<span style="color:var(--ink3);font-size:11.5px"> '+T("dev.recipeHint","档位后生效值，G13 与配方类用例共用")+'（'+T("dev.derived","设备派生")+' '+det.recipe_gib+' GiB）</span></dd>'+
+      '<dt>'+T("dev.ladder","密度阶梯")+'</dt><dd class="mono">'+esc((((det.tier||{}).ladder)||[]).join(",")||det.density_ladder||"-")+'<span style="color:var(--ink3);font-size:11.5px"> '+T("dev.ladderHint","档位后生效；上限")+' '+((det.tier||{}).scale||{}).density_cap+' '+T("unit.levels","档")+'</span></dd>'+
+      '<dt>'+T("dev.probedAt","探测时间")+'</dt><dd class="mono" style="grid-column:span 3">'+esc(det.probed_at||"-")+'</dd>'+
+    '</div>'+
+    '<div style="margin-top:16px;font-size:12.5px;color:var(--ink3)">'+T("dev.paramsNote","按本配置生效的判据（只改由物理量决定的阈值，性能阈值不动）")+'</div>'+
+    '<div class="tbl" style="margin-top:6px"><table><thead><tr>'+
+      '<th style="width:74px">'+T("row.case","用例")+'</th><th style="width:150px">'+T("dev.thName","名称")+'</th>'+
+      '<th style="width:130px">'+T("dev.thDensity","密度参数")+'</th><th>'+T("dev.thCheck","判据")+'</th></tr></thead><tbody>'+
+      (rows||'<tr><td colspan="4" style="color:var(--ink3)">'+T("word.none","无")+'</td></tr>')+
+    '</tbody></table></div>'+
+    '<div class="btns" style="margin-top:14px">'+
+      '<button class="btn primary" id="btnDevSave">'+T("dev.save","保存设备")+'</button>'+
+      '<button class="btn" id="btnDevProbe">'+T("dev.reprobe","重新探测本机")+'</button>'+
+    '</div>';
+  $("#btnDevSave").onclick=async function(){
+    const body={name:$("#devName").value.trim(),note:$("#devNote").value.trim(),kind:$("#devKind").value};
+    try{
+      await api("/api/devices/"+det.id,{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify(body)});
+      await loadDevice();
+    }catch(err){alert("保存失败："+err.message);}
+  };
+  $("#btnDevProbe").onclick=async function(){
+    try{
+      await api("/api/devices/"+det.id+"/probe",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:$("#devName").value.trim(),kind:$("#devKind").value})});
+      await loadDevice();loadEnv();
+    }catch(err){alert("探测失败："+err.message);}
+  };
+}
+
+// ---------------------------------------------------------------- 测试档位
+let TIER=null, TIER_PICK="verify", TIER_CUSTOM={};
+async function loadTier(){
+  const box=$("#tierBox"); if(!box)return;
+  try{
+    TIER=await api("/api/tiers");
+    TIER_PICK=TIER.current||"verify";
+    TIER_CUSTOM=Object.assign({},TIER.custom||{});
+    renderTier();
+  }catch(e){box.innerHTML='<div class="empty">'+T("tier.fail","档位读取失败：")+esc(e.message)+'</div>'}
+}
+function renderTier(){
+  const d=TIER; if(!d)return;
+  const cur=TIER_PICK;
+  const lines=it=>{
+    const s=it.scale||{};
+    return `${s.sb_cpus} ${T("unit.cores","核")} / ${s.sb_mem_gib} GiB ${T("tier.perSandbox","单沙箱")}　${T("envnote.density","密度")} ${s.density_cap} ${T("unit.levels","档")}（${(it.ladder||[]).join("/")}）<br>
+      ${T("envnote.pool","池化")} ${s.pool_n} ${T("unit.times","次")}　${T("envnote.soak","长测")} ${fmtDur(s.soak_s)}　${T("tier.repeatCap","重复上限")} ${s.repeats_cap} ${T("tier.rounds","轮")}<br>
+      ${T("tier.bigobj","大对象")} ${s.bigobj_gib} GiB　fio QD ${s.fio_qd}　${T("tier.recipe","配方")} ${s.mem_recipe_gib} GiB`;
+  };
+  $("#tierBox").innerHTML=d.items.map(it=>{
+    const r=it.require||{}, f=it.fit||{};
+    const label=k=>((d.fields||[]).find(x=>x.k===k)||{}).label||k;
+    const devOnly=Object.entries(it.binding||{}).filter(kv=>kv[1]==="device").map(kv=>label(kv[0]));
+    return `<div class="tier ${it.id===cur?"on":""}" data-tier="${it.id}">
+      <div class="tn"><span class="tick">${it.id===cur?"✓":""}</span>${esc(it.name)}${it.strict?' <span class="b" style="background:#eef1f5;color:#3d4653;font-weight:500">'+T("tier.strict","严格")+'</span>':""}</div>
+      <div class="td">${esc(it.desc||"")}</div>
+      <div class="tr">${T("tier.nominal","标称要求：")}<b>${r.cpus} ${T("unit.cores","核")} · ${r.mem_gib} GiB ${T("tier.mem","内存")} · ${r.disk_gib} GiB ${T("tier.disk","磁盘")}</b></div>
+      <div class="ts">${lines(it)}</div>
+      <div class="fit ${f.ok?"ok":"no"}">${f.ok?"✓ ":"！"}${esc(f.text||"")}</div>
+      ${devOnly.length?`<div class="adv">${T("tier.limited","受本机限制，实际取更小值：")}${devOnly.join(T("tier.sep","、"))}</div>`:""}
+    </div>`;
+  }).join("");
+  const form=$("#tierForm");
+  form.classList.toggle("open",cur==="custom");
+  if(cur==="custom"){
+    const ci=(d.items||[]).find(x=>x.id==="custom")||{};
+    $("#tierFields").innerHTML=(d.fields||[]).map(f=>{
+      const v=(TIER_CUSTOM[f.k]!=null?TIER_CUSTOM[f.k]:(ci.scale||{})[f.k]);
+      return `<dt>${esc(f.label)}</dt><dd>
+        <input type="number" data-tk="${f.k}" value="${v}" min="${f.min}" max="${f.max}" style="width:104px">
+        <span style="font-size:11.5px;color:var(--ink3);margin-left:6px">${esc(f.unit)}</span>
+        <div class="why">${esc(f.why)}</div></dd>`;
+    }).join("");
+    document.querySelectorAll("#tierFields input").forEach(i=>{
+      i.onchange=()=>{TIER_CUSTOM[i.dataset.tk]=Number(i.value)};
+    });
+  }
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest(".tier[data-tier]");
+  if(!t)return;
+  TIER_PICK=t.dataset.tier;
+  if(TIER_PICK==="custom"&&!Object.keys(TIER_CUSTOM).length&&TIER){
+    const ci=(TIER.items||[]).find(x=>x.id==="custom");
+    TIER_CUSTOM=Object.assign({},(ci||{}).scale||{});
+  }
+  renderTier();
+});
+const btnTierSave=$("#btnTierSave");
+if(btnTierSave)btnTierSave.onclick=async()=>{
+  const patch={tier_id:TIER_PICK};
+  if(TIER_PICK==="custom")patch.tier_custom=TIER_CUSTOM;
+  try{
+    await api("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(patch)});
+    S.cat=null;                       // 用例库要按新档位重算
+    await loadCatalog();await loadTier();await loadDevice();
+    const nm=((TIER.items||[]).find(x=>x.id===TIER_PICK)||{}).name||TIER_PICK;
+    alert(T("tier.switched","档位已切换为「")+nm+T("tier.switched2","」，用例库已按新规模刷新。"));
+  }catch(err){alert(T("tier.saveFail","保存失败：")+err.message)}
+};
+const btnTierReset=$("#btnTierReset");
+if(btnTierReset)btnTierReset.onclick=()=>{
+  TIER_CUSTOM={};
+  renderTier();
+};
+
+async function loadSettings(){
+  if(!S.env) await loadEnv();          // 环境行要有值，不能先渲染成 —
+  loadDevice();
+  loadTier();
+  const s=await api("/api/settings");
+  // 环境探测结果也摆在设置页：适配依据是探测出来的，不是填出来的。
+  // 「发行版族 + 包管理器」决定了用例 env 里 apt-get 会不会被换成 dnf，
+  // 「架构」决定指令集口径（真机 目标是 aarch64）。看不见依据就只能猜。
+  const e=S.env||{};
+  const FAM={rhel:T("fam.rhel","RHEL 系"),debian:T("fam.debian","Debian/Ubuntu 系"),suse:T("fam.suse","SUSE 系"),unknown:T("fam.unknown","未识别")};
+  const adapt=`${esc(FAM[e.os_family]||e.os_family||"—")} · ${T("set.pkgmgr","包管理器")} <span class="mono">${esc(e.pkg_mgr||"—")}</span> · ${T("dev.arch","架构")} <span class="mono">${esc(e.arch||"—")}</span>`
+    +`<div class="sub" style="margin-top:2px">${T("set.adapt1","用例的环境准备按这三项自动改写（apt-get ↔ dnf、包名换算）；")}${e.arch==="aarch64"?T("set.adaptA64","真机 aarch64 还会套用架构段"):T("set.adaptX86","x86 上架构段为空")}。</div>`;
+  $("#setForm").innerHTML=SETFIELDS.map(([k,l,t])=>{
+    const ph=k==="dut_name"?' placeholder="'+T("set.dutPh","留空自动：主机名（设备描述）")+'"':"";
+    return `<dt>${l}</dt><dd><input type="${t}" data-k="${k}" value="${esc(s[k]??"")}" style="width:280px"${ph}></dd>`;}).join("")
+    +`<dt>${T("set.localEnv","本机环境")}</dt><dd>${esc(e.os||"—")}<div class="sub" style="margin-top:2px">${adapt}</div></dd>`
+    +'<dd style="grid-column:1/-1;color:var(--ink3);font-size:12px;line-height:1.6;margin-top:2px">'
+    +T("set.dutNote","「被测机名称」留空时，报告与对比用「主机名（设备描述）」：主机名取自被测机，描述在设备档案里填。填了以填写的为准；旧版本默认的视为未填。")
+    +'</dd>';
+  $("#btnSaveSet").onclick=async()=>{
+    const patch={};document.querySelectorAll("#setForm input").forEach(i=>{
+      patch[i.dataset.k]=i.type==="number"?Number(i.value):i.value});
+    await api("/api/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(patch)});
+    alert(T("set.saved","已保存"));loadEnv();
+  };
+}
+$("#btnReprobe").onclick=async()=>{const d=await api("/api/probe",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  S.cat=d;await loadEnv();renderCases();await loadTier();alert(T("set.reprobed","环境已重新探测：")+JSON.stringify(d.counts))};
+
+// ---------------------------------------------------------------- 用例详情
+function closeDrawer(){$("#drawer").classList.remove("open")}
+function fmtNum(v){
+  if(v==null)return "-";
+  if(typeof v==="number"){
+    if(Number.isInteger(v))return String(v);
+    return Math.abs(v)>=1000? v.toFixed(0) : (Math.abs(v)>=1? v.toFixed(2): v.toFixed(4));
+  }
+  return String(v);
+}
+function codeBlock(text){
+  if(!text)return "";
+  const lines=String(text).replace(/\s+$/,"").split("\n");
+  return lines.map((l,i)=>`<span class="ln">${i+1}</span>${esc(l)||" "}`).join("\n");
+}
+function copyBtn(text){
+  return `<button class="btn mini" data-copy="${encodeURIComponent(text)}">${T("copy.btn","复制")}</button>`;
+}
+async function openCase(id){
+  const body=$("#dBody"), title=$("#dTitle");
+  $("#drawer").classList.add("open");
+  body.innerHTML='<div class="empty">'+T("case.loading","加载中…")+'</div>';
+  title.innerHTML='<div class="t">'+esc(id)+'</div>';
+  let x;
+  try{ x=await api("/api/cases/"+id) }
+  catch(e){ body.innerHTML='<div class="empty">'+T("case.loadFail","加载失败：")+esc(e.message)+'</div>'; return }
+
+  const rd=x.readiness, ex=x.exec, doc=x.doc||{}, jd=x.judge||{};
+  title.innerHTML=`<div class="t">${esc(x.id)}　${esc(x.name)}</div>
+    <div class="bgroup" style="margin-top:7px">
+      <span class="b" style="background:#eef1f5;color:#3d4653">${x.group} ${T("unit.groups","组")}</span>
+      <span class="b" style="background:#eef1f5;color:#3d4653">${x.priority}</span>
+      <span class="b" style="background:#eef1f5;color:#3d4653">${x.layer} ${T("case.layerTag","判定层")}</span>
+      <span class="b ${rd.state}">${rd.state}</span>
+    </div>`;
+
+  let h=`<div class="lead">${esc(doc.summary||x.note)}</div>`;
+  if(rd.state!=="READY"){
+    h+=`<div class="alert ${rd.state==="BLOCKED"?"danger":""}" style="margin-top:10px">
+      ${rd.state==="BLOCKED"?T("case.blocked","本机无法执行"):T("case.degraded","本机能力降级")}：${esc(rd.reason||"")}
+      ${Object.keys(rd.caps||{}).length?'<br><span style="color:var(--ink3)">'+T("case.gaps","能力缺口：")+
+        Object.entries(rd.caps).filter(([k,v])=>!v).map(([k])=>esc(k)).join(T("tier.sep","、"))+'</span>':''}</div>`;
+  }
+
+  // 执行内容
+  h+=`<h3>${T("case.exec","执行内容")}</h3><div class="grid2">
+    <div class="k">${T("case.driver","驱动方式")}</div><div>${esc(x.driver_text)}</div>
+    <div class="k">${T("row.tier","测试档位")}</div><div>${esc((x.tier||{}).name||"-")}${(x.tier||{}).adapt
+      ?`　<b style="color:var(--warn)">${esc(x.tier.adapt)}</b>`
+      :`　<span style="color:var(--ink3)">${T("case.byTier","规模按档位原值")}</span>`}</div>
+    <div class="k">${T("case.rounds","重复轮数")}</div><div>${ex.rounds} ${T("tier.rounds","轮")}${ex.long?"　<b style=\"color:#a8620a\">"+T("case.longItem","长测项")+"</b>":""}${ex.opt_in?"　"+T("case.optIn","需显式勾选"):""}</div>
+    <div class="k">${T("case.timeout","单轮超时")}</div><div>${ex.timeout_s?ex.timeout_s+" "+T("unit.seconds","秒"):"—"}</div>
+    <div class="k">${T("case.tools","涉及工具")}</div><div>${(x.tools||[]).map(t=>`<span class="pill">${esc(t)}</span>`).join(" ")||"—"}</div>
+  </div>`;
+  if(ex.command){
+    h+=`<div style="display:flex;align-items:center;gap:8px;margin:12px 0 6px">
+      <span style="font-size:12px;color:var(--ink3)">${T("case.cmd","实际命令")}</span><div class="spacer"></div>${copyBtn(ex.command)}</div>
+      <pre class="cmd">${esc(ex.command)}</pre>`;
+  }
+  if(ex.baseline_command){
+    h+=`<div style="display:flex;align-items:center;gap:8px;margin:10px 0 6px">
+      <span style="font-size:12px;color:var(--ink3)">${T("case.baseCmd","同轮并列的基线命令")}</span><div class="spacer"></div>${copyBtn(ex.baseline_command)}</div>
+      <pre class="cmd">${esc(ex.baseline_command)}</pre>`;
+  }
+  const envs=Object.entries(ex.env||{});
+  if(envs.length&&ex.command){
+    h+=`<details><summary>${T("case.envs","命令用到的环境变量")}（${envs.length}）</summary>
+      <div class="grid2" style="margin-top:6px">${envs.map(([k,v])=>
+        `<div class="k mono">${esc(k)}</div><div class="mono" style="word-break:break-all">${esc(v||"—")}</div>`).join("")}</div>
+      </details>`;
+  }
+
+  // 具体步骤
+  if((doc.steps||[]).length){
+    // 这段来自方案原文（128GiB、5 轮、24 配置），本档实际规模在上面的「测试档位」里。
+    // 不标明口径，人会拿原文的 128GiB 去对执行步骤里的 1GiB，以为两边不一致。
+    const adapted=!!((x.tier||{}).adapt);
+    h+=`<h3>${T("case.what","具体做了什么")}${adapted?T("case.origScope","（方案原文口径）"):""}</h3>
+      ${adapted?`<p class="sub" style="margin:-2px 0 8px">${T("case.origNote","以下为完整档的方案原文；本档实际规模见上方「测试档位」与下方步骤命令。")}</p>`:""}
+      <ol class="tight" style="color:var(--ink2)">${doc.steps.map(s=>`<li>${esc(s)}</li>`).join("")}</ol>`;
+  }
+
+  // 环境准备（v3）：方案原文是 Debian/Ubuntu 口径（apt-get）。搬到 RHEL 上
+  // 第一行就是 command not found，包名也不一样。这里给「本机口径」，
+  // 原文折起来——照着原文在 Rocky 上敲一遍，装了也未必是同一个包。
+  const ep=x.env_prep||{};
+  if((ep.adapted||"").trim()){
+    const differ=(ep.adapted||"")!==(ep.raw||"");
+    h+=`<h3>${T("case.envPrep","环境准备")}${differ?T("case.localScope","（本机口径）"):""}</h3>
+      <p class="sub" style="margin:-2px 0 8px">${esc(ep.family_text||"")}${differ?T("case.envPrepDiff","：执行器跑的是下面这段，不是方案原文"):T("case.envPrepSame","：与方案原文同口径，直接执行")}。</p>
+      <pre class="cmd">${esc(ep.adapted)}</pre>
+      ${(ep.notes||[]).length?`<ul class="tight" style="color:var(--ink2);margin:6px 0 0">${ep.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:""}
+      ${ep.packages?`<p class="sub" style="margin:8px 0 0">${T("case.pkgDiff","包名换算差异：")}${esc(ep.packages)}</p>`:""}
+      ${ep.env_note?`<p class="sub" style="margin:6px 0 0">${esc(ep.env_note)}</p>`:""}
+      ${differ?`<details><summary>${T("case.origRaw","方案原文（Debian/Ubuntu 口径）")}</summary><pre class="cmd">${esc(ep.raw)}</pre></details>`:""}`;
+  }
+
+  // 逐步操作（v3）：哪几步要人动手、哪几步会保护性停止，开跑前就该看见
+  if((x.steps||[]).length){
+    const hs=(x.steps||[]).filter(s=>s.human).length, ht=(x.steps||[]).filter(s=>s.halt).length;
+    h+=`<h3>${T("case.steps","执行步骤")}（${x.steps.length} ${T("pause.stepUnit","步")}${hs?T("case.stepsHuman1","，其中 ")+hs+T("case.stepsHuman2"," 步需人工确认"):""}${ht?T("case.stepsHalt1","，")+ht+T("case.stepsHalt2"," 步触发保护性停止"):""}）</h3>
+      <p class="sub" style="margin:0 0 8px">${T("case.stepsNote","命令按原文给出，执行器逐步落证据；人工步骤会停下等确认，确认后从该步接着跑。")}</p>
+      <div class="tbl"><table><thead><tr>
+        <th style="width:56px">${T("case.thStep","步")}</th><th style="width:22%">${T("pause.act","动作")}</th>
+        <th style="width:42%">${T("case.thCmd","命令")}</th><th>${T("case.thChk","判据 / 备注")}</th></tr></thead><tbody>
+      ${x.steps.map(s=>`<tr><td class="mono">${esc(s.no)}
+        ${s.human?`<div class="b paused" style="margin-top:4px">${T("case.human","人工")}</div>`:""}
+        ${s.halt?`<div class="b" style="margin-top:4px;background:#fbe9e6;color:#8f2f22">${T("case.halt","停止")}</div>`:""}</td>
+        <td>${esc(s.act||"—")}</td>
+        <td class="mono" style="font-size:11px;white-space:pre-wrap;word-break:break-all">${esc((s.cmd||"").length>200?(s.cmd||"").slice(0,200)+"…":(s.cmd||"—"))}</td>
+        <td style="font-size:12px;line-height:1.6">${esc(s.chk||"—")}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }
+
+  // 判定
+  const jkind=jd.kind||"boolean";
+  h+=`<h3>${T("case.judge","判定口径（这条按什么规则算过）")}</h3>
+    <div class="jrule">
+      <div class="jr-top"><span class="jt jt-${esc(jkind)}">${esc(jd.label||jkind)}</span>
+        <span class="mono" style="color:var(--ink3);font-size:11.5px">judge · ${esc(jkind)}</span></div>
+      <div class="jr-body">${esc(jd.rule||"—")}</div>
+      ${(jd.order||[]).length?`<div class="jr-order">${T("case.order","判定优先序：")}${jd.order.map((s,i)=>`<span class="st">${i+1}. ${esc(s)}</span>`).join('<span class="ar">→</span>')}</div>`:""}
+      ${jkind==="soak"?`<div class="jr-note">${T("case.soakNote1","要求时长：验收")} ${jd.required_acceptance_s||"—"}s　·　${T("case.soakNote2","预研")} ${jd.required_prestudy_s||"—"}s。${T("case.soakNote3","缩短只能验链路，不能出结论。")}</div>`:""}
+    </div>
+    <div class="sub" style="margin:12px 0 8px">${T("case.layersNote","逐项判据落在四层：L1 执行 · L2 正确性 · L3 重复性 · L4 业务质量。任一层不满足都不会被其它层掩盖。")}</div>`;
+  if((jd.checks||[]).length){
+    h+=`<div class="tbl"><table><thead><tr>
+      <th style="width:150px">${T("row.metric","指标")}</th><th style="width:130px">${T("case.thCond","条件")}</th><th style="width:64px">${T("case.thLayer","层")}</th><th>${T("case.thMsg","不满足时的说法")}</th></tr></thead><tbody>
+      ${jd.checks.map(c=>{const LN={exec:T("layer.exec","执行"),value:T("layer.value","数值"),quality:T("layer.quality","质量"),repeat:T("layer.repeat","重复性"),capacity:T("layer.capacity","容量")};
+        const lay=LN[c.layer]||c.layer;
+        const MODE={auto:T("mode.auto","平台判"),script:T("mode.script","脚本核"),human:T("mode.human","人工判")};
+        return `<tr><td class="mono">${esc(c.k)}</td>
+        <td class="mono">${esc(c.op_text)} ${esc(fmtNum(c.want))}${c.assumed?' <span class="pill">'+T("case.assumed","假设")+'</span>':''}</td>
+        <td>${esc(lay)}${c.mode?` <span class="pill">${esc(MODE[c.mode]||c.mode)}</span>`:""}</td>
+        <td class="col-note">${esc(c.msg||"—")}</td></tr>`}).join("")}
+      </tbody></table></div>`;
+  }else{
+    h+=`<div class="col-note">${T("case.noCheckA","本用例")}${x.driver==="manual"?T("case.noCheckManual","由人工评审，不设数值判据"):T("case.noCheckEnv","在补齐环境前不产生判据")}${T("case.noCheckB","。")}</div>`;
+  }
+  if((jd.rules||[]).length){
+    h+=`<details style="margin-top:10px"><summary>${T("case.rules","判定纪律（对全部用例生效）")}</summary>
+      <ul class="tight" style="color:var(--ink2)">${jd.rules.map(r=>`<li>${esc(r)}</li>`).join("")}</ul></details>`;
+  }
+
+  // 脚本源码
+  (ex.scripts||[]).forEach(s=>{
+    h+=`<details style="margin-top:14px"><summary><b>${esc(s.name)}</b>　<span style="color:var(--ink3)">${esc(s.purpose||"")}</span></summary>
+      <div style="display:flex;justify-content:flex-end;margin-top:6px">${copyBtn(s.content)}</div>
+      <pre class="code">${codeBlock(s.content)}</pre></details>`;
+  });
+  if(!(ex.scripts||[]).length){
+    h+=`<div class="alert info" style="margin-top:14px">${T("case.noScriptA","本用例不执行命令")}${x.driver==="manual"?T("case.noScriptManual","（人工评审）"):T("case.noScriptEnv","（环境不具备，占位）")}${T("case.noScriptB","，因此没有脚本。")}</div>`;
+  }
+
+  // 最近一次实测
+  const last=x.last;
+  h+=`<h3>${T("case.last","最近一次实测")}</h3>`;
+  if(!last){
+    h+=`<div class="empty" style="padding:10px 0;text-align:left">${T("case.neverRun","还没有跑过这条用例。")}</div>`;
+  }else{
+    const m=Object.entries(last.metrics||{}).filter(([k,v])=>typeof v==="number").slice(0,14);
+    h+=`<div class="bgroup" style="margin-bottom:8px">
+        <a class="b ${last.verdict}" href="#run/${last.run_id}">${last.verdict}</a>
+        <span class="pill">${esc(last.run_id)}</span>
+        <span class="pill">${esc(last.started_at||"")}</span>
+        ${last.seconds?`<span class="pill">${last.seconds}s</span>`:""}</div>
+      ${(last.layers&&last.layers.carried)?`<div class="alert info" style="margin-bottom:8px">
+        ${T("case.carried1","分段计时：本次继承")} ${esc(last.layers.carried.from_run||"")} ${T("case.carried2","的")} ${esc(String(last.layers.carried.elapsed_s||0))}s ${T("case.carried3","累计时长，结论由多段会话拼成。")}</div>`:""}
+      ${(last.layers&&last.layers.judge)?`<div class="col-note" style="margin-bottom:6px">
+        ${T("case.lastJudge","判定口径：")}<b>${esc(last.layers.judge.kind)}</b> — ${esc(last.layers.judge.rule||"")}</div>`:""}
+      <div class="col-note" style="margin-bottom:8px">${esc(last.reason||"")}</div>`;
+    if(m.length){
+      h+=`<div class="grid2">${m.map(([k,v])=>
+        `<div class="k mono">${esc(k)}</div><div class="mono">${esc(fmtNum(v))}</div>`).join("")}</div>`;
+    }
+  }
+
+  // 证据
+  if((x.evidence_layout||[]).length){
+    h+=`<h3>${T("case.evLayout","证据落盘")}</h3><div class="mono" style="font-size:11.5px;color:var(--ink2);line-height:1.9">
+      ${x.evidence_layout.map(p=>esc(p)).join("<br>")}</div>
+      <div class="sub" style="margin-top:6px">${T("case.evNote","证据目录按 Run 封存，文件清单与 SHA256 见「证据索引」。")}</div>`;
+  }
+  body.innerHTML=h;
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-case]");
+  if(b){openCase(b.dataset.case);return}
+  const cp=e.target.closest("[data-copy]");
+  if(cp){
+    const txt=decodeURIComponent(cp.dataset.copy);
+    const done=()=>{cp.textContent=T("copy.done","已复制");setTimeout(()=>cp.textContent=T("copy.btn","复制"),1200)};
+    if(navigator.clipboard){navigator.clipboard.writeText(txt).then(done,done)}
+    else{const ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();done()}
+    return;
+  }
+  if(e.target.closest("[data-close]")){closeDrawer()}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDrawer()});
+
+window.addEventListener("hashchange",route);
+
+// 对比：文件与拖拽入口
+$("#filePkg").onchange=e=>{cmpUploadFiles(e.target.files);e.target.value=""};
+(function(){
+  const dz=$("#dropZone");if(!dz)return;
+  ["dragenter","dragover"].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add("hot")}));
+  ["dragleave","dragend"].forEach(t=>dz.addEventListener(t,()=>dz.classList.remove("hot")));
+  dz.addEventListener("drop",e=>{
+    e.preventDefault();dz.classList.remove("hot");
+    cmpUploadFiles((e.dataTransfer&&e.dataTransfer.files)||[]);
+  });
+})();
+$("#btnPickRuns").onclick=openPickRuns;
+$("#btnStartCompare").onclick=cmpStart;
+$("#btnClearCmp").onclick=cmpClear;
+
+cmpLoad();cmpRenderBar();
+fetch("/api/health").then(r=>r.json()).then(d=>{
+  if(d&&d.version) $("#ver").textContent="v"+d.version;
+  if(d&&d.name&&LANG!=="en") document.title=d.name;
+}).catch(()=>{});
+applyStaticI18n();
+loadEnv().then(()=>{route()});
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+ "config": "04",
+ "env": "env4",
+ "episodes": 150,
+ "horizon": 2048,
+ "seed": 104
+}

@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""ctkv-load — STOR-CTX-01 的固定负载发生器（gate / run 两个子命令）。
+
+口径：
+  - 请求数与变更数分别计数，都报；不是只报 QPS。
+  - 配置来自 cases/ct01/cfgNN.json：{"id","block","concurrency","shards"}
+  - 双分片时按服务端的 /shard 归属把键路由到对应实例；错分片即算失败。
+
+gate 子命令：21 项门禁（写入、读回、覆盖、删除、并发路由、错分片拒绝…）
+run  子命令：按配置压 --duration 秒，产 req_per_s 等
+
+产出 JSON（run）：
+  {"config","block_bytes","concurrency","shards","duration_s",
+   "requests","changes","req_per_s","change_per_s","bytes_per_s",
+   "lat_avg_ms","lat_p50_ms","lat_p99_ms","p99_ms","errors","ok"}
+"""
+import argparse
+import json
+import os
+import random
+import threading
+import time
+import urllib.error
+import urllib.request
+
+BLOCKS = {"4KiB": 4096, "64KiB": 65536, "1MiB": 1048576}
+
+
+def _ep(arg):
+    """端点清单：允许写成 127.0.0.1:9101 或 http://127.0.0.1:9101。
+
+    用例命令里写的是不带 scheme 的 host:port，直接拼 URL 会变成
+    "127.0.0.1:9101/kv/..."，urllib 报 unknown url type。
+    """
+    out = []
+    for x in (arg or "").split(","):
+        x = x.strip()
+        if not x:
+            continue
+        if "://" not in x:
+            x = "http://" + x
+        out.append(x)
+    return out
+
+
+def _fnv(key):
+    h = 0xCBF29CE484222325
+    for b in key.encode("utf-8"):
+        h ^= b
+        h = (h * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def _owner(eps, key):
+    """键归属哪个实例。与服务端同一套 FNV-1a，两台机器结果一致。"""
+    return eps[_fnv(key) % len(eps)]
+
+
+def _put_any(eps, key, body):
+    """按归属写；归属实例拒收时再试别的实例（单分片场景直接命中）。"""
+    s, b = _req("PUT", "%s/kv/%s" % (_owner(eps, key), key), body)
+    if s == 200:
+        return s, b
+    for ep in eps:
+        s2, b2 = _req("PUT", "%s/kv/%s" % (ep, key), body)
+        if s2 == 200:
+            return s2, b2
+    return s, b
+
+
+def _get_any(eps, key):
+    s, b = _req("GET", "%s/kv/%s" % (_owner(eps, key), key))
+    if s == 200:
+        return s, b
+    for ep in eps:
+        s2, b2 = _req("GET", "%s/kv/%s" % (ep, key))
+        if s2 == 200:
+            return s2, b2
+    return s, b
+
+
+def _req(method, url, body=None, timeout=10):
+    req = urllib.request.Request(url, data=body, method=method)
+    if body is not None:
+        req.add_header("Content-Length", str(len(body)))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+    except Exception:
+        return 0, b""
+
+
+# ---------------------------------------------------------------- gate
+def gate(args):
+    eps = _ep(args.endpoints)
+    items = []
+
+    def chk(name, fn):
+        try:
+            ok, detail = fn()
+        except Exception as exc:  # noqa: BLE001
+            ok, detail = False, "%s: %s" % (type(exc).__name__, exc)
+        items.append({"name": name, "ok": bool(ok), "detail": str(detail)[:160]})
+
+    for i, ep in enumerate(eps):
+        def _shard(ep=ep):
+            s, b = _req("GET", "%s/shard" % ep)
+            d = json.loads(b or b"{}")
+            return s == 200 and d.get("nshards") == len(eps), d
+        chk("实例 %d 归属查询" % (i + 1), _shard)
+
+        def _health(ep=ep):
+            s, b = _req("GET", "%s/health" % ep)
+            return s == 200, b[:80]
+        chk("实例 %d 健康" % (i + 1), _health)
+
+    key = "gate-key-001"
+    body = b"x" * 4096
+
+    def _put():
+        s, b = _put_any(eps, key, body)
+        return s == 200, "owner=%s status=%s" % (_owner(eps, key), s)
+    chk("写入一条", _put)
+
+    def _get():
+        s, b = _get_any(eps, key)
+        return s == 200 and b == body, "status=%s len=%d" % (s, len(b or b""))
+    chk("读回一致", _get)
+
+    def _overwrite():
+        nb = b"y" * 4096
+        s, _ = _put_any(eps, key, nb)
+        if s != 200:
+            return False, "覆盖失败 status=%s" % s
+        s2, b2 = _get_any(eps, key)
+        return b2 == nb, "覆盖后 len=%d" % len(b2 or b"")
+    chk("覆盖写生效", _overwrite)
+
+    def _delete():
+        s, _ = _req("DELETE", "%s/kv/%s" % (_owner(eps, key), key))
+        s2, _ = _get_any(eps, key)
+        return s2 == 404, "删除 status=%s 读回 status=%s" % (s, s2)
+    chk("删除后读不到", _delete)
+
+    def _notfound():
+        # 必须问归属分片：问错分片会得 421（那是正确行为，不是没找到）。
+        k = "definitely-absent-%d" % random.randint(0, 1 << 20)
+        s, _ = _get_any(eps, k)
+        return s == 404, "owner=%s status=%s" % (_owner(eps, k), s)
+    chk("不存在的键返回 404", _notfound)
+
+    def _route():
+        # 双分片：归属实例必须收（200），非归属实例必须拒（421）。
+        if len(eps) < 2:
+            return True, "单分片，无错分片可判"
+        ok_owner = bad_owner = 0
+        rejected = 0
+        for i in range(60):
+            k = "route-%d" % i
+            own = _owner(eps, k)
+            s, _ = _req("PUT", "%s/kv/%s" % (own, k), body)
+            if s == 200:
+                ok_owner += 1
+            else:
+                bad_owner += 1
+            for ep in eps:
+                if ep == own:
+                    continue
+                s2, _ = _req("PUT", "%s/kv/%s" % (ep, k), body)
+                if s2 == 421:
+                    rejected += 1
+                elif s2 == 200:
+                    # 非归属实例也收下了 = 分片路由失效
+                    return False, "非归属实例 %s 收下了 %s" % (ep, k)
+        return bad_owner == 0, "归属实例收下 %d/60，非归属被拒 %d 次" % (ok_owner, rejected)
+    chk("分片路由正确", _route)
+
+    def _concurrency():
+        results = []
+
+        def w(i):
+            k = "cc-%d" % i
+            s, _ = _put_any(eps, k, body)
+            results.append(s == 200)
+        ts = [threading.Thread(target=w, args=(i,)) for i in range(8)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        return all(results) and len(results) == 8, "%d/8 成功" % sum(results)
+    chk("8 并发写入", _concurrency)
+
+    def _stats():
+        s, b = _req("GET", "%s/stats" % eps[0])
+        d = json.loads(b or b"{}")
+        return s == 200 and d.get("requests", 0) > 0, \
+            "requests=%s changes=%s" % (d.get("requests"), d.get("changes"))
+    chk("计数可用", _stats)
+
+    # 补到 --checks 项：重复小块读写
+    i = 0
+    while len(items) < args.checks:
+        i += 1
+
+        def _rep(i=i):
+            k = "gate-rep-%d" % i
+            body2 = bytes([i % 256]) * 4096
+            s, _ = _put_any(eps, k, body2)
+            if s != 200:
+                return False, "写入失败 status=%s" % s
+            s2, b2 = _get_any(eps, k)
+            return b2 == body2, "round=%d status=%s" % (i, s2)
+        chk("重复读写 #%d" % i, _rep)
+
+    passed = sum(1 for x in items if x["ok"])
+    out = {"checks": len(items), "pass": passed, "items": items,
+           "endpoints": eps}
+    if args.out:
+        os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=1)
+    print(json.dumps({"checks": len(items), "pass": passed}, ensure_ascii=False))
+    if passed != len(items):
+        for x in items:
+            if not x["ok"]:
+                print("FAIL %s: %s" % (x["name"], x["detail"]), file=os.sys.stderr)
+        return 1
+    return 0
+
+
+# ---------------------------------------------------------------- run
+def run(args):
+    eps = _ep(args.endpoints)
+    with open(args.config, encoding="utf-8") as f:
+        cfg = json.load(f)
+    cid = cfg.get("id") or os.path.basename(args.config).replace(".json", "")
+    block = cfg.get("block") or "4KiB"
+    bs = BLOCKS.get(block, 4096)
+    conc = int(cfg.get("concurrency") or 1)
+    shards = cfg.get("shards") or ("dual" if len(eps) > 1 else "single")
+    body = bytes([cid.__hash__() % 256]) * bs
+
+    # 先探归属：把键按服务端真实归属分好组，避免压测时反复 421
+    routing = {}
+    for ep in eps:
+        s, b = _req("GET", "%s/shard" % ep)
+        d = json.loads(b or b"{}")
+        routing[d.get("shard")] = ep
+
+    stop = threading.Event()
+    lock = threading.Lock()
+    cnt = {"req": 0, "chg": 0, "bytes": 0, "err": 0}
+    lats = []
+
+    def worker(wid):
+        rs = random.Random(1000 + wid)
+        mine = []
+        i = 0
+        while not stop.is_set():
+            i += 1
+            # 键空间受控时循环覆写同一批键：1MiB 块 8 秒能写 40GB 以上，
+            # 一直用新键必然写穿容量墙，之后全变 507——测到的是容量不是吞吐。
+            # 键空间受控时循环覆写同一批键：1MiB 块 8 秒能写 40GB 以上，
+            # 一直用新键必然写穿容量墙，之后全变 507——测到的是容量不是吞吐。
+            # 前缀不带 cid：同一块大小的 8 个配置共用一批键，跨配置也覆写，
+            # 否则 24 档挨个累积，几轮就把内存堆穿（实测 1MiB 档全变 507）。
+            if args.key_space > 0:
+                n = i % args.key_space
+                k = "ks%d-w%d-%d" % (bs, wid, n)
+            else:
+                k = "%s-w%d-%d" % (cid, wid, i)
+            # 归属路由与服务端同一套 FNV-1a，免得打错分片吃 421
+            ep = _owner(eps, k)
+            t0 = time.perf_counter()
+            s, _ = _req("PUT", "%s/kv/%s" % (ep, k), body, timeout=15)
+            dt = (time.perf_counter() - t0) * 1000.0
+            with lock:
+                cnt["req"] += 1
+                if s == 200:
+                    cnt["chg"] += 1
+                    cnt["bytes"] += bs
+                    mine.append(dt)
+                else:
+                    cnt["err"] += 1
+                if len(mine) >= 64:
+                    lats.extend(mine)
+                    mine = []
+        with lock:
+            lats.extend(mine)
+
+    ts = [threading.Thread(target=worker, args=(i,), daemon=True) for i in range(conc)]
+    t0 = time.perf_counter()
+    [t.start() for t in ts]
+    time.sleep(args.duration)
+    stop.set()
+    [t.join(timeout=30) for t in ts]
+    elapsed = time.perf_counter() - t0
+
+    def _pct(p):
+        if not lats:
+            return None
+        v = sorted(lats)
+        i = int(round((p / 100.0) * (len(v) - 1)))
+        return round(v[i], 3)
+
+    out = {
+        "config": cid, "block": block, "block_bytes": bs,
+        "concurrency": conc, "shards": shards,
+        "duration_s": round(elapsed, 3),
+        "requests": cnt["req"], "changes": cnt["chg"],
+        "req_per_s": round(cnt["req"] / elapsed, 2) if elapsed > 0 else 0.0,
+        "change_per_s": round(cnt["chg"] / elapsed, 2) if elapsed > 0 else 0.0,
+        "bytes_per_s": round(cnt["bytes"] / elapsed, 1) if elapsed > 0 else 0.0,
+        "mib_per_s": round(cnt["bytes"] / elapsed / 1048576.0, 3) if elapsed > 0 else 0.0,
+        "errors": cnt["err"],
+        "lat_avg_ms": round(sum(lats) / len(lats), 3) if lats else None,
+        "lat_p50_ms": _pct(50), "lat_p99_ms": _pct(99), "p99_ms": _pct(99),
+        "ok": cnt["err"] == 0 or (cnt["chg"] > 0),
+    }
+    if args.out:
+        os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=1)
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    g = sub.add_parser("gate")
+    g.add_argument("--checks", type=int, default=21)
+    g.add_argument("--endpoints", required=True)
+    g.add_argument("--out", default="")
+
+    r = sub.add_parser("run")
+    r.add_argument("--config", required=True)
+    r.add_argument("--endpoints", required=True)
+    r.add_argument("--duration", type=int, default=30)
+    r.add_argument("--out", default="")
+    # 键空间上限：不给就一直用新键（容量会被写穿，见下）。给了就循环覆写
+    # 同一批键，测到的是吞吐而不是容量墙。
+    r.add_argument("--key-space", type=int, default=0)
+
+    a = ap.parse_args()
+    if a.cmd == "gate":
+        return gate(a)
+    return run(a)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

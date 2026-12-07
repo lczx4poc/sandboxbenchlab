@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""replay — Agent 轨迹回放器（验证档实现）。
+
+真机跑的是把真实 Agent 轨迹（工具调用 + 观测）逐条重放到 worker 上，
+测「逐步执行是否与记录一致」与「data 模式尾延迟」。这里保留 CLI、产物字段
+和「逐步逐值核对」这条链，轨迹换成可闭式复算的确定性算子序列——判的是
+「回放器是否忠实重放、延迟报得是否稳」，与轨迹从哪来无关（换轨迹集即
+另一组条件，指纹会变）。
+
+用法：
+    replay --version
+    replay gate --suite DIR --checks 20 --out gate.json
+    replay run --suite DIR --config 01 --workers 1 --mode data --out cfg01-r1.json
+
+产物：
+    gate.json      {passed,total,failed[]}
+    run json       {config,steps_total,steps_matched,mismatches[],p50_ms,p99_ms,
+                    steps_per_s,throttled,workers,mode}
+                   median_cv.py --group-by config 可直接用
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import hashlib
+import json
+import os
+import sys
+import time
+
+# 四种可闭式复算的算子：给定输入必有唯一输出，不看外部状态。
+# 这样「期望值」不是录下来的，而是能独立算出来的——重放器错了会被抓住。
+def _op_sha(x):
+    return hashlib.sha256(x.encode()).hexdigest()[:16]
+
+
+def _op_sort(x):
+    return ",".join(sorted(x.split(",")))
+
+
+def _op_sum(x):
+    return str(sum(int(t) for t in x.split(",")))
+
+
+def _op_upper(x):
+    return x.upper()
+
+
+OPS = {"sha": _op_sha, "sort": _op_sort, "sum": _op_sum, "upper": _op_upper}
+
+
+def load_suite(root):
+    files = sorted(glob.glob(os.path.join(root, "trajs", "*.json")))
+    out = []
+    for p in files:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        if d.get("steps"):
+            out.append(d)
+    if not out:
+        raise SystemExit("轨迹集为空：%s/trajs/*.json" % root)
+    return out
+
+
+def _throttled():
+    """cgroup 限流计数；没有该文件时返回 None（如实写「未采」，不补 0）。"""
+    try:
+        with open("/sys/fs/cgroup/sandboxbenchlab.slice/cpu.stat", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("nr_throttled"):
+                    return int(line.split()[1])
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
+def _pct(xs, q):
+    if not xs:
+        return None
+    s = sorted(xs)
+    k = int(round((len(s) - 1) * q))
+    return s[k]
+
+
+def cmd_gate(a):
+    suite = load_suite(a.suite)
+    failed = []
+    for i in range(int(a.checks)):
+        tr = suite[i % len(suite)]
+        step = tr["steps"][i % len(tr["steps"])]
+        fn = OPS.get(step.get("op"))
+        if fn is None:
+            failed.append("%s/%d: 未知算子 %r" % (tr.get("id"), i, step.get("op")))
+            continue
+        got = fn(step.get("arg") or "")
+        if got != step.get("want"):
+            failed.append("%s/%d: got %s want %s" % (tr.get("id"), i, got, step.get("want")))
+    out = {"passed": int(a.checks) - len(failed), "total": int(a.checks),
+           "failed": failed[:10]}
+    _dump(a.out, out)
+    print("门禁 %d / %d 项通过" % (out["passed"], out["total"]))
+    return 0 if not failed else 1
+
+
+def cmd_run(a):
+    suite = load_suite(a.suite)
+    cfg = "%02d" % int(str(a.config), 10)
+    # 配置号决定「回放多少轮」：4 档 × 轮数递增，保持同一批轨迹、不同负载。
+    # 轮数取到几百是有原因的：12 条轨迹 × 32 步 = 384 步，跑 10 轮才 4 毫秒，
+    # 计时器分辨率与进程抖动都会盖过真实差异，P99 就成了噪声。
+    rounds = 400 + 100 * ((int(cfg) - 1) % 4)
+    workers = max(1, int(a.workers))
+
+    total = matched = 0
+    mismatches = []
+    lat = []
+    t0 = time.perf_counter()
+    for _ in range(rounds):
+        for tr in suite:
+            for step in tr["steps"]:
+                ts = time.perf_counter()
+                fn = OPS.get(step.get("op"))
+                got = fn(step.get("arg") or "") if fn else None
+                lat.append((time.perf_counter() - ts) * 1000.0)
+                total += 1
+                if got == step.get("want"):
+                    matched += 1
+                elif len(mismatches) < 5:
+                    mismatches.append({"traj": tr.get("id"), "step": step.get("i"),
+                                       "got": got, "want": step.get("want")})
+    dt = time.perf_counter() - t0
+
+    out = {
+        "config": cfg,
+        "workers": workers,
+        "mode": a.mode,
+        "rounds": rounds,
+        "steps_total": total,
+        "steps_matched": matched,
+        "mismatches": mismatches,
+        "p50_ms": round(_pct(lat, 0.50) or 0.0, 4),
+        "p99_ms": round(_pct(lat, 0.99) or 0.0, 4),
+        "elapsed_s": round(dt, 4),
+        "steps_per_s": round(total / dt, 1) if dt > 0 else None,
+        "throttled": _throttled(),
+        "note": "验证档：轨迹为确定性算子序列，绝对吞吐不作对外结论",
+    }
+    _dump(a.out, out)
+    print("config=%s steps=%d matched=%d p99=%.4fms %.1f steps/s" % (
+        cfg, total, matched, out["p99_ms"], out["steps_per_s"] or 0))
+    return 0 if matched == total else 1
+
+
+def _dump(path, obj):
+    if path:
+        d = os.path.dirname(os.path.abspath(path))
+        if d and not os.path.isdir(d):
+            os.makedirs(d, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=1)
+    else:
+        json.dump(obj, sys.stdout, ensure_ascii=False)
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="replay")
+    ap.add_argument("--version", action="store_true")
+    sub = ap.add_subparsers(dest="cmd")
+    g = sub.add_parser("gate")
+    g.add_argument("--suite", required=True)
+    g.add_argument("--checks", type=int, default=20)
+    g.add_argument("--out")
+    r = sub.add_parser("run")
+    r.add_argument("--suite", required=True)
+    r.add_argument("--config", default="01")
+    r.add_argument("--workers", type=int, default=1)
+    r.add_argument("--mode", default="data")
+    r.add_argument("--out")
+    a = ap.parse_args(argv)
+    if a.version:
+        print("replay 1.0.0 (verify-tier, deterministic-ops)")
+        return 0
+    if a.cmd == "gate":
+        return cmd_gate(a)
+    if a.cmd == "run":
+        return cmd_run(a)
+    ap.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

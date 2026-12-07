@@ -1,0 +1,7 @@
+{
+ "config": "05",
+ "env": "env5",
+ "episodes": 120,
+ "horizon": 4096,
+ "seed": 105
+}

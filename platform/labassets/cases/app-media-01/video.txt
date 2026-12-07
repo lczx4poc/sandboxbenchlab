@@ -1,0 +1,24 @@
+-i /opt/sandboxbenchlab/data/media/clip-1080p.mp4 -c:v libx264 -preset medium -crf 23 -c:a aac -b:a 128k
+-i /opt/sandboxbenchlab/data/media/clip-1080p.mp4 -c:v libx264 -preset veryfast -crf 28 -an
+-i /opt/sandboxbenchlab/data/media/clip-1080p.mp4 -vf scale=1280:720 -c:v libx264 -preset fast -crf 23 -an
+-i /opt/sandboxbenchlab/data/media/clip-1080p.mp4 -vf scale=854:480 -c:v libx264 -preset ultrafast -crf 30 -an
+-i /opt/sandboxbenchlab/data/media/clip-1080p.mp4 -r 15 -c:v libx264 -preset medium -crf 26 -an
+-i /opt/sandboxbenchlab/data/media/clip-1080p.mp4 -g 30 -c:v libx264 -preset medium -crf 24 -an
+-i /opt/sandboxbenchlab/data/media/clip-720p.mp4 -c:v libx264 -preset medium -crf 23 -c:a aac -b:a 128k
+-i /opt/sandboxbenchlab/data/media/clip-720p.mp4 -c:v libx264 -preset veryfast -crf 28 -an
+-i /opt/sandboxbenchlab/data/media/clip-720p.mp4 -vf scale=640:360 -c:v libx264 -preset fast -crf 26 -an
+-i /opt/sandboxbenchlab/data/media/clip-720p.mp4 -r 24 -c:v libx264 -preset medium -crf 24 -an
+-i /opt/sandboxbenchlab/data/media/clip-720p.mp4 -c:v mpeg4 -q:v 4 -an
+-i /opt/sandboxbenchlab/data/media/clip-720p.mp4 -vf fps=10 -c:v libx264 -preset medium -crf 30 -an
+-i /opt/sandboxbenchlab/data/media/clip-4k.mp4 -vf scale=1920:1080 -c:v libx264 -preset medium -crf 23 -an
+-i /opt/sandboxbenchlab/data/media/clip-4k.mp4 -vf scale=1280:720 -c:v libx264 -preset fast -crf 26 -an
+-i /opt/sandboxbenchlab/data/media/clip-4k.mp4 -vf scale=854:480 -c:v libx264 -preset ultrafast -crf 30 -an
+-i /opt/sandboxbenchlab/data/media/clip-4k.mp4 -c:v libx264 -preset veryfast -crf 30 -an
+-i /opt/sandboxbenchlab/data/media/clip-4k.mp4 -r 15 -vf scale=1920:1080 -c:v libx264 -preset medium -crf 24 -an
+-i /opt/sandboxbenchlab/data/media/clip-4k.mp4 -g 60 -vf scale=1920:1080 -c:v libx264 -preset medium -crf 25 -an
+-i /opt/sandboxbenchlab/data/media/clip-motion.mp4 -c:v libx264 -preset medium -crf 23 -an
+-i /opt/sandboxbenchlab/data/media/clip-motion.mp4 -c:v libx264 -preset veryfast -crf 28 -an
+-i /opt/sandboxbenchlab/data/media/clip-motion.mp4 -ss 1 -t 5 -c:v libx264 -preset medium -crf 24 -an
+-i /opt/sandboxbenchlab/data/media/clip-motion.mp4 -vf scale=1280:720 -c:v libx264 -preset fast -crf 26 -an
+-i /opt/sandboxbenchlab/data/media/clip-motion.mp4 -r 30 -c:v libx264 -preset medium -crf 25 -an
+-i /opt/sandboxbenchlab/data/media/clip-motion.mp4 -vf fps=12 -c:v libx264 -preset veryfast -crf 30 -an

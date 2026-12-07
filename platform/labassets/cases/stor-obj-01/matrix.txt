@@ -1,0 +1,4 @@
+get --obj.size 1MiB --concurrent 32
+put --obj.size 1MiB --concurrent 32
+mixed --obj.size 1MiB --concurrent 32
+get --obj.size 4MiB --concurrent 16

@@ -1,0 +1,12 @@
+bfs	10	/opt/sandboxbenchlab/data/graph/g10.sg
+pr	10	/opt/sandboxbenchlab/data/graph/g10.sg
+spmv	10	/opt/sandboxbenchlab/data/graph/g10.sg
+bfs	11	/opt/sandboxbenchlab/data/graph/g11.sg
+pr	11	/opt/sandboxbenchlab/data/graph/g11.sg
+spmv	11	/opt/sandboxbenchlab/data/graph/g11.sg
+bfs	12	/opt/sandboxbenchlab/data/graph/g12.sg
+pr	12	/opt/sandboxbenchlab/data/graph/g12.sg
+spmv	12	/opt/sandboxbenchlab/data/graph/g12.sg
+bfs	13	/opt/sandboxbenchlab/data/graph/g13.sg
+pr	13	/opt/sandboxbenchlab/data/graph/g13.sg
+spmv	13	/opt/sandboxbenchlab/data/graph/g13.sg

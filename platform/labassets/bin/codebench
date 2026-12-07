@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""codebench — 代码任务分类与配对耗时（验证档实现）。
+
+真机跑的是把 100 项容器化代码任务分别在「带基线」与「不带基线」两种条件下
+执行，按四类计数披露分母，并对可执行子集做配对耗时。这里保留 CLI、产物字段
+与「四类计数」这条链，任务换成安装时生成的确定性夹具（见 gen_tasks.py）。
+
+用法：
+    codebench --version
+    codebench classify --root DIR --out classify.json
+    codebench run --subset executable --pair-baseline --round 1 --out run-r1.json
+
+四类计数（判定层按这四个键取数）：
+    passed / mismatch / identity_unverified / error，四项之和必须等于 100。
+    分母不完整时宁可判失败，也不把「不知道」并进「通过」。
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shlex
+import subprocess
+import sys
+import time
+
+
+def _sha_file(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _tasks(root):
+    tdir = os.path.join(root, "tasks")
+    out = []
+    for name in sorted(os.listdir(tdir)):
+        d = os.path.join(tdir, name)
+        spec_p = os.path.join(d, "task.json")
+        if not os.path.isfile(spec_p):
+            continue
+        with open(spec_p, encoding="utf-8") as f:
+            spec = json.load(f)
+        spec["_dir"] = d
+        out.append(spec)
+    return out
+
+
+def _classify_one(spec):
+    """返回 (类别, 说明)。四类互斥、必须落一类，不允许「其他」。"""
+    impl = os.path.join(spec["_dir"], "impl.py")
+    if not os.path.isfile(impl):
+        return "error", "impl.py 缺失"
+    got = _sha_file(impl)
+    if spec.get("sha256") and got != spec["sha256"]:
+        return "identity_unverified", "指纹与声明不一致"
+    try:
+        r = subprocess.run(shlex.split(spec["cmd"]), cwd=spec["_dir"],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           timeout=30)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return "error", "启动失败：%s" % exc
+    if r.returncode != 0:
+        return "error", "退出码 %d" % r.returncode
+    out = (r.stdout or b"").decode("utf-8", "replace").strip()
+    if out != str(spec.get("expect")).strip():
+        return "mismatch", "输出与期望不一致"
+    return "passed", ""
+
+
+def cmd_classify(a):
+    specs = _tasks(a.root)
+    counts = {"passed": 0, "mismatch": 0, "identity_unverified": 0, "error": 0}
+    detail = []
+    for s in specs:
+        k, why = _classify_one(s)
+        counts[k] += 1
+        detail.append({"id": s.get("id"), "class": k, "why": why})
+    out = {"root": a.root, "total": len(specs), "counts": counts,
+           "detail": detail}
+    _dump(a.out, out)
+    print("共 %d 项：通过 %d / 预期不匹配 %d / 身份未验证 %d / 执行错误 %d" % (
+        len(specs), counts["passed"], counts["mismatch"],
+        counts["identity_unverified"], counts["error"]))
+    return 0 if len(specs) == 100 else 1
+
+
+def cmd_run(a):
+    specs = _tasks(a.root)
+    # 可执行子集 = 能跑起来并给出比对的项；身份未验证与执行错误不进耗时统计，
+    # 否则「跑不动的项」会被算进配对耗时，把分母搅浑。
+    exe = []
+    for s in specs:
+        k, _ = _classify_one(s)
+        if k in ("passed", "mismatch"):
+            exe.append(s)
+    if a.subset != "executable":
+        exe = specs
+
+    pair = []          # 带基线（第二遍，文件已在页缓存里）
+    single = []        # 不带基线（第一遍，冷启动）
+    t0 = time.perf_counter()
+    for s in exe:
+        ts = time.perf_counter()
+        subprocess.run(shlex.split(s["cmd"]), cwd=s["_dir"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+        single.append((time.perf_counter() - ts) * 1000.0)
+        if a.pair_baseline:
+            ts = time.perf_counter()
+            subprocess.run(shlex.split(s["cmd"]), cwd=s["_dir"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+            pair.append((time.perf_counter() - ts) * 1000.0)
+    dt = time.perf_counter() - t0
+
+    import statistics
+    out = {
+        "round": int(a.round),
+        "subset": a.subset,
+        "tasks": len(exe),
+        "elapsed_s": round(dt, 4),
+        "single_median_ms": round(statistics.median(single), 3) if single else None,
+        "pair_median_ms": round(statistics.median(pair), 3) if pair else None,
+        "task_per_s": round(len(exe) / dt, 1) if dt > 0 else None,
+        "note": "验证档：任务为确定性夹具，绝对耗时不作对外结论",
+    }
+    _dump(a.out, out)
+    print("round=%d tasks=%d single=%.3fms pair=%s %.1f task/s" % (
+        out["round"], out["tasks"], out["single_median_ms"] or 0,
+        out["pair_median_ms"], out["task_per_s"] or 0))
+    return 0
+
+
+def _dump(path, obj):
+    if path:
+        d = os.path.dirname(os.path.abspath(path))
+        if d and not os.path.isdir(d):
+            os.makedirs(d, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=1)
+    else:
+        json.dump(obj, sys.stdout, ensure_ascii=False)
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="codebench")
+    ap.add_argument("--version", action="store_true")
+    sub = ap.add_subparsers(dest="cmd")
+    c = sub.add_parser("classify")
+    c.add_argument("--root", required=True)
+    c.add_argument("--out")
+    r = sub.add_parser("run")
+    r.add_argument("--root", default="/opt/sandboxbenchlab/cases/sbx-codetask-01")
+    r.add_argument("--subset", default="executable")
+    r.add_argument("--pair-baseline", action="store_true")
+    r.add_argument("--round", default="1")
+    r.add_argument("--out")
+    a = ap.parse_args(argv)
+    if a.version:
+        print("codebench 1.0.0 (verify-tier, deterministic fixtures)")
+        return 0
+    if a.cmd == "classify":
+        return cmd_classify(a)
+    if a.cmd == "run":
+        return cmd_run(a)
+    ap.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

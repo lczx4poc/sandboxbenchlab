@@ -1,0 +1,8 @@
+{
+ "name": "cfg4",
+ "case": 4,
+ "components": [
+  "etl",
+  "backtest"
+ ]
+}

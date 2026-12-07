@@ -1,0 +1,9 @@
+{
+ "name": "cfg5",
+ "case": 5,
+ "components": [
+  "etl",
+  "mc"
+ ],
+ "paths": 3000
+}

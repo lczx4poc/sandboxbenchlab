@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""rlbench — RL 环境步进吞吐与奖励正确性基准（验证档实现）。
+
+真机跑的是带 GPU 观测渲染的 8 套环境 × 8 配置 × 5 轮。这里保留 CLI、
+产物字段与「资格逐值核对」这条链，环境换成纯整数、无随机源、可闭式复算
+的确定性环境——判的是「环境步进是否正确、吞吐是否稳定」，与用哪套环境
+无关，换环境即另一组条件，指纹会变。
+
+用法：
+    rlbench --version
+    rlbench qualify --envs DIR --items 20 --outputs 160 --out qualify.json
+    rlbench run --config cfg1.json --synthetic-reward --out cfg1-r1.json
+
+产物：
+    qualify.json  {passed,total,outputs,mismatch[]}
+    run json      {config, steps_per_s, episodes, steps, env, horizon, seed}
+                  median_cv.py --field steps_per_s --group-by config 可直接用
+
+为什么奖励用整数：
+    浮点奖励在不同实现间会因结合顺序差出 1e-16，逐值核对就变成「永远对不上」。
+    整数环境下 verifier 与 env 必须逐值相等，不等就是真错。
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import sys
+import time
+
+
+def _load_envs(root):
+    """从 --envs 目录按文件名顺序加载 Env 类，返回 [(name, cls)]。"""
+    if not os.path.isdir(root):
+        raise SystemExit("环境目录不存在：%s" % root)
+    out = []
+    for fn in sorted(os.listdir(root)):
+        if not fn.endswith(".py") or fn.startswith("_"):
+            continue
+        path = os.path.join(root, fn)
+        spec = importlib.util.spec_from_file_location("rl_" + fn[:-3], path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        if hasattr(mod, "Env"):
+            out.append((fn[:-3], mod.Env))
+    if not out:
+        raise SystemExit("环境目录里没有带 Env 类的模块：%s" % root)
+    return out
+
+
+def _load_verifier(root):
+    """verifier.py 与 envs 同级（cases/rl01/verifier.py）。"""
+    path = os.path.join(os.path.dirname(os.path.abspath(root.rstrip("/"))), "verifier.py")
+    if not os.path.isfile(path):
+        raise SystemExit("缺验证器：%s" % path)
+    spec = importlib.util.spec_from_file_location("rl_verifier", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _scripted_actions(seed, horizon, act_dim):
+    """确定性动作序列：同一个 seed 两次跑必须给出同一串动作。
+
+    用整数 LCG 而不是 random，是为了让 verifier 能在不共享状态的前提下
+    复算出同一串——共享 random 状态的话，「核对」就成了自己跟自己比。
+    """
+    x = (seed * 6364136223846793005 + 1442695040888963407) & ((1 << 64) - 1)
+    out = []
+    for _ in range(horizon):
+        x = (x * 6364136223846793005 + 1442695040888963407) & ((1 << 64) - 1)
+        out.append((x >> 33) % act_dim)
+    return out
+
+
+def cmd_qualify(a):
+    envs = _load_envs(a.envs)
+    ver = _load_verifier(a.envs)
+    horizon = 64
+    total = int(a.items)
+    outputs = 0
+    mismatch = []
+    for i in range(total):
+        seed = 1000 + i
+        for name, cls in envs:
+            env = cls()
+            env.reset(seed)
+            actions = _scripted_actions(seed, horizon, env.act_dim)
+            obs, rewards = env.rollout(actions)
+            want_obs, want_rew = ver.rollout(name, seed, actions, horizon, env.act_dim)
+            outputs += 1
+            if obs != want_obs or rewards != want_rew:
+                mismatch.append("%s/%d: obs %s.. vs %s..  rew %s.. vs %s.." % (
+                    name, seed, obs[:4], want_obs[:4], rewards[:4], want_rew[:4]))
+    out = {"passed": outputs - len(mismatch), "total": outputs,
+           "items": total, "envs": len(envs), "outputs": outputs,
+           # 判定层的 v_rl01_reward 读的是 groups_total / groups_matched /
+           # mismatches 这三个键，字段名对不上就会报「缺逐组核对结果」。
+           # 这里同时给出两种口径，省得报告侧再猜。
+           "groups_total": outputs,
+           "groups_matched": outputs - len(mismatch),
+           "mismatches": mismatch[:10],
+           "mismatch": mismatch[:10]}
+    _dump(a.out, out)
+    print("资格 %d / %d 项通过（%d 环境 × %d 项）" % (out["passed"], outputs, len(envs), total))
+    return 0 if not mismatch else 1
+
+
+def cmd_run(a):
+    with open(a.config, encoding="utf-8") as f:
+        cfg = json.load(f)
+    envs = dict(_load_envs(a.envs))
+    name = cfg.get("env") or "env1"
+    if name not in envs:
+        raise SystemExit("配置里的环境不存在：%s（可选 %s）" % (name, "、".join(envs)))
+    cls = envs[name]
+    episodes = int(cfg.get("episodes", 20))
+    horizon = int(cfg.get("horizon", 512))
+    seed0 = int(cfg.get("seed", 1))
+
+    t0 = time.perf_counter()
+    steps = 0
+    reward_sum = 0
+    for e in range(episodes):
+        env = cls()
+        env.reset(seed0 + e)
+        actions = _scripted_actions(seed0 + e, horizon, env.act_dim)
+        _, rewards = env.rollout(actions)
+        steps += len(rewards)
+        reward_sum += sum(rewards)
+    dt = time.perf_counter() - t0
+
+    out = {
+        "config": str(cfg.get("config") or os.path.basename(a.config).split(".")[0]),
+        "env": name,
+        "episodes": episodes,
+        "horizon": horizon,
+        "steps": steps,
+        "elapsed_s": round(dt, 4),
+        "steps_per_s": round(steps / dt, 1) if dt > 0 else None,
+        "reward_sum": reward_sum,
+        "synthetic_reward": bool(a.synthetic_reward),
+        "note": "验证档：环境为确定性整数实现，绝对吞吐不作对外结论",
+    }
+    _dump(a.out, out)
+    print("config=%s steps=%d %.1f steps/s" % (out["config"], steps, out["steps_per_s"] or 0))
+    return 0
+
+
+def _dump(path, obj):
+    if path:
+        d = os.path.dirname(os.path.abspath(path))
+        if d and not os.path.isdir(d):
+            os.makedirs(d, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=1)
+    else:
+        json.dump(obj, sys.stdout, ensure_ascii=False)
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="rlbench")
+    ap.add_argument("--version", action="store_true")
+    sub = ap.add_subparsers(dest="cmd")
+    q = sub.add_parser("qualify")
+    q.add_argument("--envs", required=True)
+    q.add_argument("--items", type=int, default=20)
+    q.add_argument("--outputs", type=int, default=160)
+    q.add_argument("--out")
+    r = sub.add_parser("run")
+    r.add_argument("--config", required=True)
+    r.add_argument("--envs", default="/opt/sandboxbenchlab/cases/sbx-rl-01/envs")
+    r.add_argument("--synthetic-reward", action="store_true")
+    r.add_argument("--out")
+    a = ap.parse_args(argv)
+    if a.version:
+        print("rlbench 1.0.0 (verify-tier, integer-deterministic)")
+        return 0
+    if a.cmd == "qualify":
+        return cmd_qualify(a)
+    if a.cmd == "run":
+        return cmd_run(a)
+    ap.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

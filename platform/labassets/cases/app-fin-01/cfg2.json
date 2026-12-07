@@ -1,0 +1,7 @@
+{
+ "name": "cfg2",
+ "case": 2,
+ "components": [
+  "backtest"
+ ]
+}

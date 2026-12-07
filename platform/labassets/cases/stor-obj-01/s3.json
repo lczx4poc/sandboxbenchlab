@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "sandboxbenchlab",
+      "credentials": [
+        { "accessKey": "sandboxbenchlab-demo", "secretKey": "sandboxbenchlab-demo-secret" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

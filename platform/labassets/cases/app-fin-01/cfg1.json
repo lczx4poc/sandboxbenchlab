@@ -1,0 +1,7 @@
+{
+ "name": "cfg1",
+ "case": 1,
+ "components": [
+  "etl"
+ ]
+}

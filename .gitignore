@@ -1,0 +1,41 @@
+# 运行期产物
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 证据与结果（跑一遍就会生成，不进仓库）
+evidence/
+runs/
+dist/
+*.log
+
+# 运行时自建的库（首启动时自动创建，出厂应为空目录）
+data/
+.bootstrap_marker
+
+# 本地实验数据（体积大，跑的时候现生成）
+platform/labassets/cases/*/.tmpdata/
+platform/labassets/cases/*/*.bin
+platform/labassets/cases/*/*.idx
+platform/labassets/cases/*/*.faiss
+platform/labassets/models/
+*.rrd
+
+# 打包产物
+*.tar.gz
+*.zip
+*.whl
+build/
+*.egg-info/
+
+# 编辑器与系统
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+._*
