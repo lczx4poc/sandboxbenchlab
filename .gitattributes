@@ -1,0 +1,24 @@
+# 换行统一：仓库内一律 LF。
+# 不这么定的话，Windows 上用 core.autocrlf=true clone 会把 .sh 转成 CRLF，
+# 在 Linux / Git Bash 里执行就会报 `bad interpreter: /bin/bash^M`。
+* text=auto eol=lf
+
+# 明确按二进制处理，Git 不做换行转换、不做文本 diff
+*.bin    binary
+*.idx    binary
+*.faiss  binary
+*.sg     binary
+*.rrd    binary
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.pdf    binary
+*.docx   binary
+*.xlsx   binary
+*.pptx   binary
+*.zip    binary
+*.gz     binary
+*.tgz    binary
+*.tar    binary
+*.whl    binary
