@@ -174,7 +174,12 @@ ul.tight li{margin:3px 0}
 .empty{color:var(--ink3);font-size:12.5px;padding:18px 0;text-align:center}
 
 /* 用例表：10 列，窄屏下让外层 .tbl 横向滚动，而不是把「详情」压成竖排 */
-.t-cases{min-width:1180px}
+/* 列宽按声明值固定分配，不再让长路径把列撑爆；auto 列平分剩余宽度。
+   不这么定的话，「说明/阻断原因」里的 /opt/... 长路径会把后面三列挤扁，
+   「档位适配」「重复」「详情」直接跑出可视区。 */
+.t-cases{min-width:1180px;table-layout:fixed}
+.t-cases th{white-space:normal}
+.t-cases td{overflow-wrap:anywhere}
 .t-cases td:last-child,.t-cases th:last-child{white-space:nowrap}
 
 /* 测试档位卡片 */
@@ -912,7 +917,7 @@ function setLang(l) {
     </div>
     <div class="tbl">
     <table class="t-cases">
-      <thead><tr><th style="width:40px"><input type="checkbox" id="chkAll" data-i18n-title="col.checkAll" title="全选当前列表（跑不了的用例不可选）"></th><th style="width:82px" data-i18n="col.id">编号</th><th data-i18n="col.case">用例</th><th style="width:56px" data-i18n="col.group">组</th><th style="width:50px" data-i18n="col.prio">优先级</th><th style="width:98px" data-i18n="col.fitness">本机可执行性</th><th data-i18n="col.note">说明 / 阻断原因</th><th style="width:158px" data-i18n="col.fit">档位适配</th><th style="width:42px" data-i18n="col.repeat">重复</th><th style="width:66px"></th></tr></thead>
+      <thead><tr><th style="width:40px"><input type="checkbox" id="chkAll" data-i18n-title="col.checkAll" title="全选当前列表（跑不了的用例不可选）"></th><th style="width:106px" data-i18n="col.id">编号</th><th data-i18n="col.case">用例</th><th style="width:56px" data-i18n="col.group">组</th><th style="width:72px" data-i18n="col.prio">优先级</th><th style="width:98px" data-i18n="col.fitness">本机可执行性</th><th data-i18n="col.note">说明 / 阻断原因</th><th style="width:158px" data-i18n="col.fit">档位适配</th><th style="width:62px" data-i18n="col.repeat">重复</th><th style="width:66px"></th></tr></thead>
       <tbody id="caseBody"></tbody>
     </table>
     </div>
